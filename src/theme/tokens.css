@@ -87,6 +87,10 @@
   --cat-player-soft: rgba(94, 107, 192, 0.12);
   --cat-utility-fg: #8a715c;
   --cat-utility-soft: rgba(138, 113, 92, 0.12);
+  --cat-developer-fg: #5a6fa8;
+  --cat-developer-soft: rgba(90, 111, 168, 0.12);
+  --cat-calc-fg: #9a8b45;
+  --cat-calc-soft: rgba(154, 139, 69, 0.12);
 
   color-scheme: light dark;
 }

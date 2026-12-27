@@ -23,6 +23,7 @@ const MODE_META: Record<
   word: { moduleId: 'pdf-to-word', icon: FileType2 },
   excel: { moduleId: 'pdf-to-excel', icon: Sheet },
   images: { moduleId: 'pdf-to-images', icon: Images },
+  markdown: { moduleId: 'pdf-to-markdown', icon: FileText },
 };
 
 const formatBytes = (n: number): string => {

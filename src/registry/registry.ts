@@ -53,8 +53,10 @@ const CATEGORY_ORDER: ModuleCategory[] = [
   'audio',
   'document',
   'archive',
-  'player',
   'utility',
+  'developer',
+  'calc',
+  'player',
 ];
 
 const rebuildIndexes = (reg: Registry): void => {

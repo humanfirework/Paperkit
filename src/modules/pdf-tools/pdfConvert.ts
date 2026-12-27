@@ -1,6 +1,10 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Paragraph } from 'docx';
+import { joinText, linesToMarkdown, type TextLine } from './pdfText';
+
+export { joinText, linesToMarkdown } from './pdfText';
+export type { TextLine } from './pdfText';
 
 // src/modules/pdf-tools/pdfConvert.ts
 // Browser-side PDF processing shared by the three PDF→* modules.
@@ -11,7 +15,7 @@ import type { Paragraph } from 'docx';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-export type PdfConvertMode = 'word' | 'excel' | 'images';
+export type PdfConvertMode = 'word' | 'excel' | 'images' | 'markdown';
 
 export interface PdfProgress {
   page: number;
@@ -31,22 +35,8 @@ interface RawItem {
   w: number;
 }
 
-interface TextLine {
-  text: string;
-  cells: string[];
-}
-
 const baseName = (name: string): string =>
   name.replace(/\.pdf$/i, '') || 'document';
-
-/** Join two fragments without inserting spaces between CJK glyphs. */
-function joinText(left: string, right: string): string {
-  const a = left[left.length - 1] ?? '';
-  const b = right[0] ?? '';
-  const latin = /[A-Za-z0-9,.;:!?)\]]/;
-  if (latin.test(a) && latin.test(b)) return `${left} ${right}`;
-  return left + right;
-}
 
 /** Group pdf.js text items into visual lines (top → bottom). */
 async function extractLines(
@@ -161,6 +151,26 @@ async function buildXlsx(
   };
 }
 
+async function buildMarkdown(
+  doc: pdfjs.PDFDocumentProxy,
+  onProgress: (p: PdfProgress) => void,
+): Promise<PdfConvertResult> {
+  const parts: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const lines = await extractLines(doc, i);
+    parts.push(`## 第 ${i} 页 · Page ${i}`);
+    parts.push('');
+    const md = linesToMarkdown(lines);
+    if (md) parts.push(md);
+    parts.push('');
+    onProgress({ page: i, total: doc.numPages });
+  }
+  const blob = new Blob([parts.join('\n')], {
+    type: 'text/markdown;charset=utf-8',
+  });
+  return { blob, fileName: '', pages: doc.numPages };
+}
+
 async function buildImages(
   doc: pdfjs.PDFDocumentProxy,
   scale: number,
@@ -205,9 +215,17 @@ export async function convertPdf(
     let result: PdfConvertResult;
     if (mode === 'word') result = await buildDocx(doc, onProgress);
     else if (mode === 'excel') result = await buildXlsx(doc, onProgress);
+    else if (mode === 'markdown') result = await buildMarkdown(doc, onProgress);
     else result = await buildImages(doc, options.scale ?? 2, onProgress);
 
-    const ext = mode === 'word' ? 'docx' : mode === 'excel' ? 'xlsx' : 'zip';
+    const ext =
+      mode === 'word'
+        ? 'docx'
+        : mode === 'excel'
+          ? 'xlsx'
+          : mode === 'markdown'
+            ? 'md'
+            : 'zip';
     result.fileName = `${base}.${ext}`;
     return result;
   } finally {

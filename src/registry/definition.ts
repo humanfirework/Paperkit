@@ -23,7 +23,9 @@ export type ModuleCategory =
   | 'document'
   | 'archive'
   | 'player'
-  | 'utility';
+  | 'utility'
+  | 'developer'
+  | 'calc';
 
 /**
  * Module kind drives UI presentation and the permission model:

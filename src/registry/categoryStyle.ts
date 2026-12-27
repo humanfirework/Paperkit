@@ -42,6 +42,8 @@ export const CATEGORY_COLOR: Record<ModuleCategory, CategoryColor> = {
   archive: { fg: 'var(--cat-archive-fg)', soft: 'var(--cat-archive-soft)' },
   player: { fg: 'var(--cat-player-fg)', soft: 'var(--cat-player-soft)' },
   utility: { fg: 'var(--cat-utility-fg)', soft: 'var(--cat-utility-soft)' },
+  developer: { fg: 'var(--cat-developer-fg)', soft: 'var(--cat-developer-soft)' },
+  calc: { fg: 'var(--cat-calc-fg)', soft: 'var(--cat-calc-soft)' },
 };
 
 /** Four group hues used across the UI. */
@@ -104,7 +106,7 @@ export const SUPER_GROUPS: SuperGroup[] = [
     labelKey: 'nav.tools',
     fallbackLabel: '工具',
     icon: Wrench,
-    categories: ['utility'],
+    categories: ['utility', 'developer', 'calc'],
   },
 ];
 

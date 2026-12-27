@@ -196,11 +196,6 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
       ? filterCategory
       : 'all';
 
-  const visibleTotal = useMemo(
-    () => visibleGroups.reduce((sum, g) => sum + g.modules.length, 0),
-    [visibleGroups],
-  );
-
   const filteredModules = useMemo(
     () =>
       activeFilter === 'all'
@@ -358,7 +353,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
           <FilterChip
             active={activeFilter === 'all'}
             label={t('home.allCategories', '全部')}
-            count={visibleTotal}
+            count={totalModules}
             onClick={() => setFilterCategory('all')}
           />
           {categoryFilters.map(({ category, count }) => (

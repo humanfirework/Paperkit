@@ -55,6 +55,8 @@ export const CATEGORY_COLOR: Record<ModuleCategory, string> = {
   archive: '#b06a6a',
   player: '#5e6bc0',
   utility: '#8a715c',
+  developer: '#5a6fa8',
+  calc: '#9a8b45',
 };
 
 interface NodePosition {

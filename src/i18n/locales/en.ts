@@ -237,6 +237,8 @@ const en = {
     archive: 'Archive',
     player: 'Player',
     utility: 'Utility',
+    developer: 'Developer',
+    calc: 'Calculator',
     settings: 'Settings',
     // Super-group labels — collapse the 8 categories into 4 visual groups
     // in the Sidebar. See registry/categoryStyle.ts SUPER_GROUPS.
@@ -608,9 +610,9 @@ const en = {
       copyHint: 'Click a swatch to copy HEX',
     },
     'base64-converter': {
-      title: 'Base64 Converter',
-      desc: 'Image to Base64 (data-url or raw)',
-      pageDesc: 'Encode an image as a Base64 string (data-url or raw).',
+      title: 'Base64 Studio',
+      desc: 'Text / file Base64 encode & decode with URL-safe and previews',
+      pageDesc: 'Encode and decode text or any file as Base64, with URL-safe, padding control and inline previews.',
       image: 'Image',
       dropImageHere: 'Drop an image',
       format: 'Output format',
@@ -662,7 +664,61 @@ const en = {
       selectOutput: 'Select Output',
       reverseHint: 'GIF → GIF (frames reversed)',
     },
-  },
+    'timestamp-tools': {
+      title: 'Timestamp Converter',
+      desc: 'Convert between Unix timestamps and dates (s/ms, local/UTC)',
+      pageDesc: 'Convert Unix timestamps to dates and back, with second/millisecond auto-detection and copyable local, UTC and ISO 8601 output.',
+    },
+    'base-converter': {
+      title: 'Base Converter',
+      desc: 'Convert numbers between base 2 and 36, including big integers',
+      pageDesc: 'Convert integers between any bases from 2 to 36 (binary, octal, decimal, hex and more) using BigInt for arbitrary precision.',
+    },
+    'hash-tools': {
+      title: 'Hash Calculator',
+      desc: 'MD5 / SHA-1 / SHA-256 / SHA-512 for text or files',
+      pageDesc: 'Compute MD5, SHA-1, SHA-256 and SHA-512 digests for text or any file, and compare against an expected checksum.',
+    },
+    'text-diff': {
+      title: 'Text Diff',
+      desc: 'Line-by-line text comparison highlighting additions and deletions',
+      pageDesc: 'Compare two texts line by line with an LCS diff, highlight additions/deletions, show only changes and copy the unified result.',
+    },
+    'regex-tester': {
+      title: 'Regex Tester',
+      desc: 'Test regular expressions with match positions and capture groups',
+      pageDesc: 'Type a regular expression and test text to see match positions, counts and capture groups in real time with g/i/m/s/u flags.',
+    },
+    'jwt-decoder': {
+      title: 'JWT Decoder',
+      desc: 'Decode JWT header and payload and inspect expiry',
+      pageDesc: 'Decode a JWT header and payload locally, pretty-print the JSON and check iat/exp timestamps. Does not verify signatures.',
+    },
+    'unit-converter': {
+      title: 'Unit Converter',
+      desc: 'Length, mass, temperature, area, volume, data and time conversion',
+      pageDesc: 'Convert common units in real time: length, mass, temperature, area, volume, data size and time, with an all-units table.',
+    },
+    'date-calculator': {
+      title: 'Date Calculator',
+      desc: 'Date difference, age and date arithmetic',
+      pageDesc: 'Calculate the days between two dates, exact age in years/months/days, and add or subtract days from any date.',
+    },
+    'password-generator': {
+      title: 'Password Generator',
+      desc: 'Generate strong passwords with cryptographically secure randomness',
+      pageDesc: 'Generate strong random passwords with system cryptographic randomness: configurable length, character sets and live strength meter.',
+    },
+    'image-grid': {
+      title: 'Image Grid Splitter',
+      desc: 'Split an image into grid tiles and download as ZIP',
+      pageDesc: 'Split an image into a 1×1 to 6×6 grid of tiles with adjustable gap; download single tiles or all as a ZIP.',
+    },
+    'pdf-to-markdown': {
+      title: 'PDF to Markdown',
+      desc: 'Extract PDF text into Markdown with tables reconstructed',
+      pageDesc: 'Extract text page by page into an editable Markdown document, detecting table columns and rendering Markdown tables.',
+    },  },
   presets: {
     mobile: 'Mobile',
     web: 'Web',

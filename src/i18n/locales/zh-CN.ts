@@ -237,6 +237,8 @@ const zhCN = {
     archive: '归档',
     player: '播放器',
     utility: '工具',
+    developer: '开发',
+    calc: '计算',
     settings: '设置',
     // Super-group labels — collapse the 8 categories into 4 visual groups
     // in the Sidebar. See registry/categoryStyle.ts SUPER_GROUPS.
@@ -608,9 +610,9 @@ const zhCN = {
       copyHint: '点击色块复制 HEX',
     },
     'base64-converter': {
-      title: 'Base64 转换',
-      desc: '图片转 Base64（data-url 或 raw）',
-      pageDesc: '将图片编码为 Base64 字符串（data-url 或 raw）。',
+      title: 'Base64 工作室',
+      desc: '文本 / 文件 Base64 编解码，URL-safe、无填充与预览还原',
+      pageDesc: '文本与任意文件 Base64 编解码，支持 URL-Safe、去除填充、图片 / 音频 / 视频预览还原。',
       image: '图片',
       dropImageHere: '拖入图片',
       format: '输出格式',
@@ -662,7 +664,61 @@ const zhCN = {
       selectOutput: '选择输出',
       reverseHint: 'GIF → GIF（frames reversed）',
     },
-  },
+    'timestamp-tools': {
+      title: '时间戳转换',
+      desc: 'Unix 时间戳与日期互转，支持秒/毫秒与本地/UTC',
+      pageDesc: 'Unix 时间戳与日期时间双向转换，支持秒 / 毫秒自动识别，本地时间、UTC 与 ISO 8601 一键复制。',
+    },
+    'base-converter': {
+      title: '进制转换',
+      desc: '2～36 任意进制互转，支持超大整数',
+      pageDesc: '2～36 任意进制互转（二进制 / 八进制 / 十进制 / 十六进制 / 36 进制等），使用 BigInt 支持超大整数。',
+    },
+    'hash-tools': {
+      title: '哈希计算',
+      desc: '计算文本或文件的 MD5 / SHA-1 / SHA-256 / SHA-512',
+      pageDesc: '计算文本或任意文件的 MD5 / SHA-1 / SHA-256 / SHA-512 摘要，并支持与期望值比对校验下载完整性。',
+    },
+    'text-diff': {
+      title: '文本对比',
+      desc: '逐行对比两段文本，高亮新增与删除的行',
+      pageDesc: '逐行 LCS 对比两段文本，高亮新增与删除行，支持只显示差异与复制统一格式结果。',
+    },
+    'regex-tester': {
+      title: '正则测试',
+      desc: '实时测试正则表达式，查看匹配位置与捕获分组',
+      pageDesc: '输入正则表达式与测试文本，实时查看匹配位置、数量与捕获分组，支持 g/i/m/s/u 标志。',
+    },
+    'jwt-decoder': {
+      title: 'JWT 解析',
+      desc: '解码 JWT 的 Header / Payload，查看过期时间',
+      pageDesc: '本地解码 JWT 的 Header 与 Payload 并格式化展示，检查 iat / exp 时间与过期状态；不验证签名。',
+    },
+    'unit-converter': {
+      title: '单位换算',
+      desc: '长度、重量、温度、面积、体积、存储与时间单位换算',
+      pageDesc: '常用单位实时换算：长度、重量、温度、面积、体积、数据存储与时间，支持一键换算到全部单位。',
+    },
+    'date-calculator': {
+      title: '日期计算',
+      desc: '计算两个日期间隔、年龄与日期加减',
+      pageDesc: '计算两个日期相差多少天、精确年龄，以及指定日期加上或减去若干天后的日期。',
+    },
+    'password-generator': {
+      title: '密码生成',
+      desc: '使用加密随机数生成高强度密码',
+      pageDesc: '使用系统加密随机数生成高强度随机密码，可调长度与大小写 / 数字 / 符号，实时显示强度。',
+    },
+    'image-grid': {
+      title: '宫格切图',
+      desc: '把图片切成九宫格 / 多宫格并打包下载',
+      pageDesc: '把图片切成 1×1 至 6×6 的宫格图片，可设置格间距，支持单张下载与 ZIP 打包下载。',
+    },
+    'pdf-to-markdown': {
+      title: 'PDF 转 Markdown',
+      desc: '提取 PDF 文字生成 Markdown，表格按行列还原',
+      pageDesc: '逐页提取 PDF 文字，生成可编辑的 Markdown 文档，识别表格行列并还原为 Markdown 表格。',
+    },  },
   presets: {
     mobile: '移动端',
     web: '网页',
