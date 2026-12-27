@@ -416,8 +416,11 @@ pub async fn open_quick_search(app: AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
-    // Create the floating window.
-    let win = WebviewWindowBuilder::new(
+    // Create the floating window. `transparent` needs the
+    // `macos-private-api` feature on macOS, so keep the panel opaque there —
+    // the default build stays App Store friendly on every platform.
+    #[allow(unused_mut)]
+    let mut builder = WebviewWindowBuilder::new(
         &app,
         "quick-search",
         WebviewUrl::App("index.html".into()),
@@ -426,12 +429,16 @@ pub async fn open_quick_search(app: AppHandle) -> Result<(), String> {
     .inner_size(640.0, 72.0)
     .resizable(false)
     .decorations(false)
-    .transparent(true)
     .always_on_top(true)
     .skip_taskbar(true)
-    .visible(false)
-    .build()
-    .map_err(|e| e.to_string())?;
+    .visible(false);
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.transparent(true);
+    }
+
+    let win = builder.build().map_err(|e| e.to_string())?;
 
     position_window_near_cursor(&app, &win).map_err(|e| e.to_string())?;
     win.show().map_err(|e| e.to_string())?;
