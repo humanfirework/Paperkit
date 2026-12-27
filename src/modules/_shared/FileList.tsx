@@ -5,14 +5,18 @@ import {
   AlertCircle,
   CheckCircle2,
   CircleDashed,
+  Eye,
   GripVertical,
   Loader2,
+  Play,
   Trash2,
   XSquare,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { staggerContainer, staggerItem } from '../../lib/motion';
+import { baseName, fileAssetUrl, previewKindOf } from '../../lib/assetUrl';
 import { Skeleton } from '../../components/ui';
+import { openPreview } from './MediaPreview';
 import type { FileItem } from './types';
 
 // src/modules/_shared/FileList.tsx
@@ -329,7 +333,30 @@ function FileRow({
   ariaLabel,
   removeLabel,
 }: FileRowProps) {
+  const { t } = useTranslation();
   const x = useMotionValue(0);
+  const [thumbFailed, setThumbFailed] = useState(false);
+
+  // Preview target: once a row is done and reports its output path, the
+  // preview button opens the *result*; otherwise it previews the input file
+  // (images / audio / video only — unknown types like .ncm have no button).
+  const resultKind =
+    file.status === 'done' && file.outputPath
+      ? previewKindOf(file.outputPath)
+      : null;
+  const inputKind = previewKindOf(file.path || file.name);
+  const previewTarget =
+    resultKind && file.outputPath ? file.outputPath : inputKind ? file.path : '';
+  const previewKind = resultKind ?? inputKind;
+  const isResultPreview = !!resultKind;
+  const canPreview = !!previewTarget && !!previewKind;
+  const openPreviewNow = () => openPreview(previewTarget, baseName(previewTarget));
+
+  const thumbSrc =
+    file.thumbnail ??
+    (!thumbFailed && inputKind === 'image' ? fileAssetUrl(file.path) : null);
+  const sizeText = file.size > 0 ? formatSize(file.size) : '';
+  const metaText = [sizeText, file.error].filter(Boolean).join(' · ');
 
   return (
     <div
@@ -412,13 +439,28 @@ function FileRow({
 
         <div
           className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-sm)]"
-          style={{ backgroundColor: 'var(--color-surface-2)' }}
+          style={{
+            backgroundColor: 'var(--color-surface-2)',
+            cursor: canPreview && previewKind === 'image' ? 'pointer' : undefined,
+          }}
+          onClick={
+            canPreview && previewKind === 'image'
+              ? (e) => {
+                  e.stopPropagation();
+                  openPreviewNow();
+                }
+              : undefined
+          }
+          onPointerDown={(e) => e.stopPropagation()}
         >
-          {file.thumbnail ? (
+          {thumbSrc ? (
             <img
-              src={file.thumbnail}
+              src={thumbSrc}
               alt=""
+              loading="lazy"
+              draggable={false}
               className="h-full w-full object-cover"
+              onError={() => setThumbFailed(true)}
             />
           ) : (
             <span
@@ -438,13 +480,33 @@ function FileRow({
             {file.name}
           </span>
           <span
-            className="text-[11px]"
+            className="truncate text-[11px]"
             style={{ color: 'var(--color-text-subtle)' }}
           >
-            {formatSize(file.size)}
-            {file.error ? ` · ${file.error}` : ''}
+            {metaText}
           </span>
         </div>
+
+        {canPreview && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openPreviewNow();
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title={isResultPreview ? t('preview.result') : t('preview.preview')}
+            aria-label={isResultPreview ? t('preview.result') : t('preview.preview')}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] transition-colors hover:bg-[var(--color-surface-2)]"
+            style={{
+              color: isResultPreview
+                ? 'var(--color-accent)'
+                : 'var(--color-text-muted)',
+            }}
+          >
+            {previewKind === 'image' ? <Eye size={15} /> : <Play size={15} />}
+          </button>
+        )}
 
         <span
           className="shrink-0"

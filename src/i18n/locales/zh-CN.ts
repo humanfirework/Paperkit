@@ -400,6 +400,8 @@ const zhCN = {
       sizeInfo: '原图 {{origW}}×{{origH}} · 裁剪 {{cropW}}×{{cropH}}',
       readSizeFailed: '无法读取图片尺寸',
       loadFailed: '图片加载失败（路径无效或格式不支持）',
+      selectFolder: '选择文件夹',
+      folderNoImages: '该文件夹中没有找到支持的图片',
     },
     'mpkg-extractor': {
       title: 'MPKG 提取',
@@ -448,9 +450,14 @@ const zhCN = {
       title: 'NCM 解密',
       desc: '解密网易云 .ncm 加密文件',
       pageDesc: '解密网易云 .ncm 加密音频，输出 MP3 / FLAC，自动保留元数据与封面。',
-      listen: '加入播放器试听',
+      listen: '试听',
       listenShort: '试听',
       decryptDone: '解密完成 · {{count}} 个文件',
+      outputFormat: '输出格式',
+      outputFormatAuto: '自动识别（保持原始音质）',
+      outputFormatHint: '解密按 NCM 内封装的原始 MP3 / FLAC 无损还原，不做二次转码。',
+      outputDir: '输出目录',
+      selectFiles: '选择 NCM 文件',
     },
     'audio-converter': {
       title: '音频转码',
@@ -867,6 +874,17 @@ const zhCN = {
     convertComplete: '转换完成',
     convertFailed: '转换失败',
     addedToPlaylist: '已加入播放列表',
+  },
+  preview: {
+    preview: '预览',
+    result: '预览结果',
+    close: '关闭',
+    openExternal: '用系统默认程序打开',
+    openExternalShort: '外部打开',
+    desktopOnly: '当前为浏览器预览，内置预览与播放需要在桌面版中使用。',
+    unsupportedType: '该文件类型不支持内置预览。',
+    unplayable: '无法播放该文件，可能是不受支持的编码格式。',
+    audioHint: '内置试听 · 可在下方控制播放进度与音量',
   },
 };
 

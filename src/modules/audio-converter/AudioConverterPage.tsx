@@ -7,7 +7,11 @@ import { readFile } from '@tauri-apps/plugin-fs';
 import { FolderOpen, Image as ImageIcon } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useTauriFileDrop, basename, withoutExt } from '../_shared/useTauriFileDrop';
-import { useOutputDir } from '../_shared/outputDir';
+import {
+  readLastInputDir,
+  rememberInputPath,
+  useOutputDir,
+} from '../_shared/outputDir';
 import {
   clampParallelJobs,
   makeUniqueName,
@@ -136,10 +140,13 @@ export default function AudioConverterPage() {
     try {
       const selected = await open({
         multiple: true,
+        defaultPath: readLastInputDir('audio-converter') || undefined,
         filters: [{ name: t('fileFilters.audio'), extensions: ['mp3', 'flac', 'wav', 'aac', 'ogg', 'opus', 'm4a'] }],
       });
       if (!selected) return;
-      addPaths(Array.isArray(selected) ? selected : [selected]);
+      const paths = Array.isArray(selected) ? selected : [selected];
+      if (paths.length > 0) rememberInputPath('audio-converter', paths[0]);
+      addPaths(paths);
     } catch {
       // Silent.
     }
@@ -147,12 +154,15 @@ export default function AudioConverterPage() {
 
   const pickOutputDir = useCallback(async () => {
     try {
-      const dir = await open({ directory: true });
+      const dir = await open({
+        directory: true,
+        defaultPath: outputDir || undefined,
+      });
       if (typeof dir === 'string') setOutputDir(dir);
     } catch {
       // Silent.
     }
-  }, []);
+  }, [outputDir, setOutputDir]);
 
   const pickCover = useCallback(async () => {
     try {
@@ -272,7 +282,14 @@ export default function AudioConverterPage() {
         if (ok) succeeded += 1;
         setFiles((prev) =>
           prev.map((f) =>
-            f.id === file.id ? { ...f, status: ok ? 'done' : 'error', error: errorMsg } : f,
+            f.id === file.id
+              ? {
+                  ...f,
+                  status: ok ? 'done' : 'error',
+                  error: errorMsg,
+                  ...(ok ? { outputPath } : {}),
+                }
+              : f,
           ),
         );
       } catch (e) {

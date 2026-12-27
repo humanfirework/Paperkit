@@ -7,7 +7,12 @@ import { Eraser, FilePlus2, FolderOpen } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
 import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
-import { readLastOutputDir, rememberOutputDir } from '../_shared/outputDir';
+import {
+  readLastInputDir,
+  readLastOutputDir,
+  rememberInputPath,
+  rememberOutputDir,
+} from '../_shared/outputDir';
 import {
   clampParallelJobs,
   makeUniqueName,
@@ -136,9 +141,13 @@ export default function VideoToAudioPage() {
   );
 
   const setFileStatus = useCallback(
-    (id: string, status: FileStatus, error?: string) => {
+    (id: string, status: FileStatus, error?: string, outputPath?: string) => {
       setFiles((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status, error } : f)),
+        prev.map((f) =>
+          f.id === id
+            ? { ...f, status, error, ...(outputPath ? { outputPath } : {}) }
+            : f,
+        ),
       );
     },
     [],
@@ -173,6 +182,7 @@ export default function VideoToAudioPage() {
     try {
       const result = await open({
         multiple: true,
+        defaultPath: readLastInputDir('video-to-audio') || undefined,
         filters: [
           {
             name: t('fileFilters.videoAudio'),
@@ -185,6 +195,7 @@ export default function VideoToAudioPage() {
       });
       if (!result) return;
       const paths = Array.isArray(result) ? result : [result];
+      if (paths.length > 0) rememberInputPath('video-to-audio', paths[0]);
       const items = paths.map(makeItemFromPath);
       if (items.length > 0) setFiles((prev) => [...prev, ...items]);
     } catch {
@@ -194,7 +205,11 @@ export default function VideoToAudioPage() {
 
   const pickOutputDir = useCallback(async () => {
     try {
-      const dir = await open({ directory: true, multiple: false });
+      const dir = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: options.outputDir || undefined,
+      });
       if (typeof dir === 'string' && dir.length > 0) {
         set('outputDir', dir);
         rememberOutputDir('video-to-audio', dir);
@@ -202,7 +217,7 @@ export default function VideoToAudioPage() {
     } catch {
       // ignore
     }
-  }, [set]);
+  }, [set, options.outputDir]);
 
   const handleStart = useCallback(async () => {
     if (files.length === 0 || isRunning) return;
@@ -241,7 +256,7 @@ export default function VideoToAudioPage() {
         const result = await invoke<FFmpegResult>('invoke_ffmpeg', { args, jobId });
         if (result?.ok) {
           succeeded += 1;
-          setFileStatus(f.id, 'done');
+          setFileStatus(f.id, 'done', undefined, outputPath);
         } else {
           setFileStatus(f.id, 'error', extractError(result, t));
         }

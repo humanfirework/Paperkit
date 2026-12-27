@@ -17,6 +17,9 @@ export interface FileItem {
   thumbnail?: string;
   /** Error message when status === 'error'. */
   error?: string;
+  /** Absolute path of the produced file once a conversion finishes (enables
+   *  one-click preview of the result from the file row). */
+  outputPath?: string;
   /** True when the row is part of a batch selection (managed by FileList). */
   selected?: boolean;
 }

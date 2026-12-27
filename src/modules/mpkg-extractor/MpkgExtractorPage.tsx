@@ -4,8 +4,16 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open, openPath } from '../../lib/dialog';
 import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
-import { dirOf, resolveOutputDir, useOutputDir } from '../_shared/outputDir';
-import { Eraser, FilePlus2, FolderOpen, Film } from 'lucide-react';
+import {
+  dirOf,
+  readLastInputDir,
+  rememberInputPath,
+  resolveOutputDir,
+  useOutputDir,
+} from '../_shared/outputDir';
+import { hydrateSizesInto } from '../_shared/fileSizes';
+import { openPreview } from '../_shared/MediaPreview';
+import { Eraser, FilePlus2, FolderOpen, Film, Play } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
 
@@ -90,19 +98,32 @@ export default function MpkgExtractorPage() {
   }, []);
 
   const setFileStatus = useCallback(
-    (id: string, status: FileStatus, error?: string) => {
+    (id: string, status: FileStatus, error?: string, outputPath?: string) => {
       setFiles((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status, error } : f)),
+        prev.map((f) =>
+          f.id === id
+            ? { ...f, status, error, ...(outputPath ? { outputPath } : {}) }
+            : f,
+        ),
       );
     },
     [],
   );
 
   const addPaths = useCallback((paths: string[]) => {
-    const items = paths
+    const incoming = paths
       .filter((p) => /\.mpkg$/i.test(p))
       .map(makeItemFromPath);
-    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+    if (incoming.length === 0) return;
+    let fresh: FileItem[] = [];
+    setFiles((prev) => {
+      const existing = new Set(prev.map((f) => f.path));
+      fresh = incoming.filter((f) => !existing.has(f.path));
+      return fresh.length > 0 ? [...prev, ...fresh] : prev;
+    });
+    queueMicrotask(() => {
+      if (fresh.length > 0) void hydrateSizesInto(fresh, setFiles);
+    });
   }, []);
 
   useTauriFileDrop({ onPaths: addPaths });
@@ -128,25 +149,30 @@ export default function MpkgExtractorPage() {
     try {
       const result = await open({
         multiple: true,
+        defaultPath: readLastInputDir('mpkg-extractor') || undefined,
         filters: [{ name: t('fileFilters.mpkg'), extensions: ['mpkg'] }],
       });
       if (!result) return;
       const paths = Array.isArray(result) ? result : [result];
-      const items = paths.map(makeItemFromPath);
-      if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+      if (paths.length > 0) rememberInputPath('mpkg-extractor', paths[0]);
+      addPaths(paths);
     } catch {
       // ignore
     }
-  }, [t]);
+  }, [addPaths, t]);
 
   const pickOutputDir = useCallback(async () => {
     try {
-      const dir = await open({ directory: true, multiple: false });
+      const dir = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: outputDir || undefined,
+      });
       if (typeof dir === 'string' && dir.length > 0) setOutputDir(dir);
     } catch {
       // ignore
     }
-  }, []);
+  }, [outputDir, setOutputDir]);
 
   const handleStart = useCallback(async () => {
     if (files.length === 0 || isRunning) return;
@@ -206,7 +232,7 @@ export default function MpkgExtractorPage() {
         if (out) {
           succeeded += 1;
           collected.push(out);
-          setFileStatus(f.id, 'done');
+          setFileStatus(f.id, 'done', undefined, out);
         } else {
           setFileStatus(f.id, 'error', t('common.mp4NotFound'));
         }
@@ -301,8 +327,21 @@ export default function MpkgExtractorPage() {
                       color: 'var(--color-text-muted)',
                     }}
                   >
-                    <Film size={12} color="var(--color-accent)" />
-                    <span className="truncate">{basename(p)}</span>
+                    <Film size={12} color="var(--color-accent)" className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate" title={p}>
+                      {basename(p)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openPreview(p, basename(p))}
+                      title={t('preview.preview')}
+                      aria-label={t('preview.preview')}
+                      className="flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 transition-colors duration-150 hover:bg-[var(--color-surface-3)]"
+                      style={{ color: 'var(--color-accent)' }}
+                    >
+                      <Play size={11} />
+                      {t('preview.preview')}
+                    </button>
                   </li>
                 ))}
               </ul>

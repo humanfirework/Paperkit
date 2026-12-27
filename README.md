@@ -82,10 +82,10 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 
 | 模块 | 说明 | 支持格式 / 能力 |
 | --- | --- | --- |
-| **图片转换** | 批量格式互转与编辑 | 输入/输出：PNG、JPG、WebP、BMP、GIF、ICO、TIFF、AVIF；支持缩放、旋转、翻转、文字水印，以及**按张独立裁剪**（只裁设定过的图片，不影响同批其它图片）。重编码自动去除 EXIF |
-| **图片压缩** | 批量减小体积 | JPG（质量压缩）、PNG（imagequant 256 色调色板量化）、WebP；展示压缩率对比，并行处理 |
+| **图片转换** | 批量格式互转与编辑 | 输入/输出：PNG、JPG、WebP、BMP、GIF、ICO、TIFF、AVIF；支持**选择整个文件夹递归导入**（自动跳过隐藏文件、按文件名排序去重）；支持缩放、旋转、翻转、文字水印，以及**按张独立裁剪**（只裁设定过的图片，不影响同批其它图片）。重编码自动去除 EXIF |
+| **图片压缩** | 批量减小体积 | JPG（质量压缩）、PNG（imagequant 256 色调色板量化）、WebP；展示压缩率对比，并行处理；同样支持整文件夹导入 |
 | **GIF 工作室** | GIF 全流程处理 | 拆帧、多图合成、优化、倒放、调速、裁剪、加文字水印、GIF 转视频 |
-| **MPKG 提取** ⭐ | 提取壁纸引擎包内视频 | 从 Wallpaper Engine `.mpkg` 壁纸包中提取内嵌 MP4（二进制扫描 + ZIP 兜底），提取后可一键打开输出目录 |
+| **MPKG 提取** ⭐ | 提取壁纸引擎包内视频 | 从 Wallpaper Engine `.mpkg` 壁纸包中提取内嵌 MP4（二进制扫描 + ZIP 兜底），提取后可直接在应用内**预览播放**或一键打开输出目录（默认置顶在侧栏快速入口） |
 | **颜色提取** | 提取图片主色调 | 主色提取与色板展示，一键复制 HEX |
 | **二维码工具** | 生成与解析二维码 | 生成带尺寸/边距选项的二维码 PNG；读取图片解析二维码内容 |
 
@@ -93,7 +93,7 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 
 | 模块 | 说明 | 支持格式 / 能力 |
 | --- | --- | --- |
-| **NCM 解密** ⭐ | 还原网易云音乐加密文件 | `.ncm` → MP3 / FLAC，纯 Rust 解密，支持批量并行与元信息处理 |
+| **NCM 解密** ⭐ | 还原网易云音乐加密文件 | `.ncm` → 自动识别无损还原为原格式（MP3 / FLAC），纯 Rust 解密，支持批量并行；解密完成后可在应用内**直接试听**，无需另外打开播放器（默认置顶在侧栏快速入口） |
 | **音频转换** | 音频格式与效果处理 | MP3 / FLAC / WAV / AAC / OGG / OPUS / M4A 互转；码率、采样率、响度归一化、淡入淡出、写入标题/歌手/专辑/封面元数据 |
 | **视频转码** | 视频压缩与格式转换 | MP4 / WebM / MKV / MOV / AVI；内置手机、网页、微信等预设，支持自定义分辨率、码率、帧率与片段截取 |
 | **视频提取音频** | 分离视频音轨 | MP4 / MKV 等常见视频 → MP3 / AAC / FLAC / WAV |
@@ -132,7 +132,10 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 - **剪贴板历史（Ctrl/⌘ + Shift + V）**：后台监听剪贴板文本历史，随时回溯复制过的内容。
 - **全局唤起（Alt + Space）**：Windows / Linux 按 `Alt + Space` 从任何软件切回 Paperkit 并打开命令面板（macOS 默认 `Cmd + Space`，若与聚焦搜索冲突需先在系统设置中修改）。
 - **系统托盘常驻**：点击关闭按钮默认最小化到系统托盘，保持随时唤起；需要退出时从托盘菜单选择「Quit Paperkit」。
-- **个性化**：深浅色主题、6 种强调色 + 自定义色板、全局字体缩放（12–18px）、界面中英文切换、字体子集内嵌（MiSans，无需联网加载字体）。
+- **个性化**：深浅色主题、6 种强调色 + 自定义色板、全局字体缩放（12–18px）、界面中英文切换、字体子集内嵌（MiSans，无需联网加载字体）；矢量风格的 Paperkit 几何徽标（应用图标、窗口内品牌标记同源 SVG）。
+- **内置预览与试听**：图片、音频、视频文件在列表里带缩略图 / 预览按钮，点击即在应用内弹层预览（音频视频直接播放，ESC 或点遮罩关闭）；转换完成的文件也可以直接预览结果，不必再去文件夹里找。
+- **文件选择体验**：文件选择对话框会记住每个模块上次打开的输入目录，输出目录留空时自动回退到同源目录；支持拖入文件或文件夹；NCM / 图片页支持「选择文件夹」批量导入。
+- **错误提示条**：右上角 Toast 自动消失（成功 3 秒 / 提示 4 秒 / 失败 6 秒），鼠标悬停暂停计时，相同提示自动去重，最多同时显示 4 条。
 
 ---
 
@@ -140,15 +143,15 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 
 ## 下载与安装
 
-前往 **[GitHub Releases 最新版本页](https://github.com/humanfirework/Paperkit/releases/latest)** 下载对应平台的安装包（当前最新版本：**v2.0.3**）。
+前往 **[GitHub Releases 最新版本页](https://github.com/humanfirework/Paperkit/releases/latest)** 下载对应平台的安装包（当前最新版本：**v2.0.4**）。
 
 | 平台 | 推荐下载文件 | 说明 |
 | --- | --- | --- |
-| **Windows 10 / 11 (x64)** | `Paperkit_2.0.3_x64-setup.exe` | NSIS 安装程序（当前为全机安装模式，首次安装需管理员权限），界面支持中英文 |
-| **Windows (MSI)** | `Paperkit_2.0.3_x64_zh-CN.msi` / `..._en-US.msi` | 适合企业部署或习惯 MSI 的用户 |
-| **macOS (Apple Silicon M1/M2/M3/M4)** | `Paperkit_2.0.3_aarch64.dmg` | 未做 Apple 开发者签名：首次打开如提示「无法验证开发者」，请右键图标 → **打开**（或在「系统设置 → 隐私与安全性」中允许） |
-| **Linux (Debian / Ubuntu)** | `Paperkit_2.0.3_amd64.deb` | `sudo dpkg -i Paperkit_2.0.3_amd64.deb` 安装（WebKitGTK 4.1） |
-| **Linux (通用 AppImage)** | `Paperkit_2.0.3_amd64.AppImage` | 赋予执行权限 `chmod +x *.AppImage` 后直接运行 |
+| **Windows 10 / 11 (x64)** | `Paperkit_2.0.4_x64-setup.exe` | NSIS 安装程序（当前为全机安装模式，首次安装需管理员权限），界面支持中英文 |
+| **Windows (MSI)** | `Paperkit_2.0.4_x64_zh-CN.msi` / `..._en-US.msi` | 适合企业部署或习惯 MSI 的用户 |
+| **macOS (Apple Silicon M1/M2/M3/M4)** | `Paperkit_2.0.4_aarch64.dmg` | 未做 Apple 开发者签名：首次打开如提示「无法验证开发者」，请右键图标 → **打开**（或在「系统设置 → 隐私与安全性」中允许） |
+| **Linux (Debian / Ubuntu)** | `Paperkit_2.0.4_amd64.deb` | `sudo dpkg -i Paperkit_2.0.4_amd64.deb` 安装（WebKitGTK 4.1） |
+| **Linux (通用 AppImage)** | `Paperkit_2.0.4_amd64.AppImage` | 赋予执行权限 `chmod +x *.AppImage` 后直接运行 |
 
 ### FFmpeg 依赖说明（重要）
 
@@ -280,7 +283,7 @@ cargo check --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
 
-> **发版规则**：推送到 `main` 分支会自动触发 CI 检查；**推送 `v*` 格式的 Tag（如 `git tag v2.0.3 && git push origin v2.0.3`）**才会触发 `release.yml` 在 Windows、macOS、Linux 三个 Runner 上并行打包并生成 Release 草稿。
+> **发版规则**：推送到 `main` 分支会自动触发 CI 检查；**推送 `v*` 格式的 Tag（如 `git tag v2.0.4 && git push origin v2.0.4`）**才会触发 `release.yml` 在 Windows、macOS、Linux 三个 Runner 上并行打包并生成 Release 草稿。
 
 ### 目录结构
 
@@ -342,11 +345,14 @@ export default defineModule({
 - 工作流节点编排、示例模板、本地自动保存
 - 输出目录记忆与统一同源回退、按张图片裁剪、受控并行 FFmpeg 转换与真实百分比进度
 - 首页分类筛选与子分类细分、全模块搜索标签、命令面板中英文/拼音/标签检索
+- 网易云 NCM 解密算法修正（真实 NCM 文件无损还原为 MP3 / FLAC）、Toast 自动消失与去重、NCM 与 MPKG 默认置顶
+- 图片 / 图片压缩支持整文件夹递归导入，内置图片预览、音频试听与 MP4 视频在线预览
+- 全新矢量风格 Paperkit 图标与同源 SVG 品牌标记
 
 ### 规划中（优先级从高到低）
 - 输出管理增强：转换历史记录与各模块统一的「打开所在文件夹」快捷入口
 - 更多图片格式：HEIC 解码、WebP 有损编码、图片预览对比
-- MPKG 提取结果的视频预览与一键播放
+- 音频 / 视频转换结果页内联播放列表与连续试听
 - FFmpeg 运行时自动检测、缺失时一键引导安装（含 Windows 内置随包 FFmpeg 可选包）
 - 模块生命周期钩子（`onActivate` / `onDeactivate`）接入导航层与沙箱化第三方插件运行时
 - 基于签名校验的自动更新（updater）与 macOS 应用签名/公证（需开发者证书）

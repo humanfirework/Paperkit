@@ -25,6 +25,7 @@ pub mod thumbnail;
 pub mod subtitle;
 pub mod palette;
 pub mod base64;
+pub mod scan;
 
 /// Progress callback signature: `(current, total, message)`.
 /// Tauri commands wrap this with `app.emit("convert://progress", ...)`.

@@ -5,8 +5,18 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
 import { useSettings } from '../../settings/useSettings';
 import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
-import { readLastOutputDir, rememberOutputDir } from '../_shared/outputDir';
-import { Eraser, FilePlus2 } from 'lucide-react';
+import {
+  readLastInputDir,
+  readLastOutputDir,
+  rememberInputFolder,
+  rememberInputPath,
+  rememberOutputDir,
+} from '../_shared/outputDir';
+import { withFileSizes } from '../_shared/fileSizes';
+import { fileAssetUrl } from '../../lib/assetUrl';
+import { isTauriRuntime } from '../../lib/dialog';
+import { toast } from '../../components/ui';
+import { Eraser, FilePlus2, FolderInput } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
 import SettingsPanel from './SettingsPanel';
@@ -38,6 +48,13 @@ interface ConvertProgress {
   message?: string;
 }
 
+/** Matches `converters::scan::ScannedFile` from the Rust backend. */
+interface ScannedImage {
+  path: string;
+  name: string;
+  size: number;
+}
+
 const errMessage = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
@@ -66,6 +83,16 @@ const makeItemFromPath = (path: string): FileItem => ({
   path,
   size: 0,
   status: 'pending',
+  thumbnail: IMAGE_EXT_RE.test(path) ? (fileAssetUrl(path) ?? undefined) : undefined,
+});
+
+const makeItemFromScan = (s: ScannedImage): FileItem => ({
+  id: `${s.path}-${uid()}`,
+  name: s.name,
+  path: s.path,
+  size: s.size,
+  status: 'pending',
+  thumbnail: fileAssetUrl(s.path) ?? undefined,
 });
 
 const INITIAL_PROGRESS: ProgressInfo = { current: 0, total: 0, status: 'idle' };
@@ -119,20 +146,62 @@ export default function ImageConverterPage() {
   }, []);
 
   const setFileStatus = useCallback(
-    (id: string, status: FileStatus, error?: string) => {
+    (id: string, status: FileStatus, error?: string, outputPath?: string) => {
       setFiles((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status, error } : f)),
+        prev.map((f) =>
+          f.id === id
+            ? { ...f, status, error, ...(outputPath ? { outputPath } : {}) }
+            : f,
+        ),
       );
     },
     [],
   );
 
-  const addPaths = useCallback((paths: string[]) => {
-    const items = paths
-      .filter((p) => IMAGE_EXT_RE.test(p))
-      .map(makeItemFromPath);
-    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+  // Append items while skipping paths that are already queued (adding the
+  // same folder twice should not duplicate hundreds of rows).
+  const appendItems = useCallback((items: FileItem[]) => {
+    if (items.length === 0) return;
+    setFiles((prev) => {
+      const existing = new Set(prev.map((f) => f.path).filter(Boolean));
+      const fresh = items.filter((f) => !f.path || !existing.has(f.path));
+      return fresh.length > 0 ? [...prev, ...fresh] : prev;
+    });
   }, []);
+
+  /**
+   * Add files or whole folders (dropped or picked). Folders are expanded
+   * recursively by the Rust `scan_image_files` command so picking a folder
+   * with nested albums works in one go.
+   */
+  const addPaths = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0) return;
+      let items: FileItem[] = [];
+      if (isTauriRuntime()) {
+        try {
+          const scanned = await invoke<ScannedImage[]>('scan_image_files', {
+            paths,
+          });
+          items = scanned.map(makeItemFromScan);
+        } catch {
+          items = [];
+        }
+      }
+      if (items.length === 0) {
+        // Browser preview / fallback: filter by extension locally.
+        items = paths.filter((p) => IMAGE_EXT_RE.test(p)).map(makeItemFromPath);
+      }
+      if (items.length === 0) {
+        toast.info(t('modules.image-converter.folderNoImages'));
+        return;
+      }
+      const first = items[0];
+      if (first.path) rememberInputPath('image-converter', first.path);
+      appendItems(items);
+    },
+    [appendItems, t],
+  );
 
   useTauriFileDrop({ onPaths: addPaths });
 
@@ -190,6 +259,7 @@ export default function ImageConverterPage() {
     try {
       const result = await open({
         multiple: true,
+        defaultPath: readLastInputDir('image-converter') || undefined,
         filters: [
           {
             name: t('fileFilters.image'),
@@ -210,12 +280,29 @@ export default function ImageConverterPage() {
       });
       if (!result) return;
       const paths = Array.isArray(result) ? result : [result];
-      const items = paths.map(makeItemFromPath);
-      if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+      if (paths.length > 0) rememberInputPath('image-converter', paths[0]);
+      const items = await withFileSizes(paths.map(makeItemFromPath));
+      appendItems(items);
     } catch {
       // dialog plugin unavailable in browser dev — ignore.
     }
-  }, [t]);
+  }, [appendItems, t]);
+
+  const pickFolder = useCallback(async () => {
+    try {
+      const dir = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: readLastInputDir('image-converter') || undefined,
+      });
+      if (typeof dir !== 'string' || !dir) return;
+      await addPaths([dir]);
+      // Remember the folder itself (not the folder of the first nested image).
+      rememberInputFolder('image-converter', dir);
+    } catch {
+      // ignore
+    }
+  }, [addPaths]);
 
   const openCrop = useCallback(() => {
     const first = files[0];
@@ -296,9 +383,10 @@ export default function ImageConverterPage() {
       const outputByInput = new Map(allResults.map((r) => [r.input, r.output]));
       let succeeded = 0;
       for (const f of validFiles) {
-        if (outputByInput.has(f.path)) {
+        const outPath = outputByInput.get(f.path);
+        if (outPath) {
           succeeded += 1;
-          setFileStatus(f.id, 'done');
+          setFileStatus(f.id, 'done', undefined, outPath);
         } else {
           setFileStatus(f.id, 'error', lastError || t('common.convertFailedSkipped'));
         }
@@ -372,6 +460,19 @@ export default function ImageConverterPage() {
             >
               <FilePlus2 size={14} />
               {t('common.selectFiles')}
+            </button>
+            <button
+              type="button"
+              onClick={pickFolder}
+              disabled={isRunning}
+              className="flex items-center gap-1.5 rounded-[var(--radius-md)] border px-3 py-1.5 text-[12px] transition-colors duration-150 disabled:opacity-50"
+              style={{
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-muted)',
+              }}
+            >
+              <FolderInput size={14} />
+              {t('modules.image-converter.selectFolder')}
             </button>
             <button
               type="button"

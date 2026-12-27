@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
-import { resolveOutputDir, useOutputDir } from '../_shared/outputDir';
+import {
+  readLastInputDir,
+  rememberInputPath,
+  resolveOutputDir,
+  useOutputDir,
+} from '../_shared/outputDir';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eraser, FilePlus2, FolderOpen, Play } from 'lucide-react';
 import { Button, SegmentedControl, Slider, toast } from '../../components/ui';
@@ -96,20 +101,35 @@ export default function ImageCompressorPage() {
   }, []);
 
   const setFileStatus = useCallback(
-    (id: string, status: FileStatus, error?: string) => {
+    (id: string, status: FileStatus, error?: string, outputPath?: string) => {
       setFiles((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status, error } : f)),
+        prev.map((f) =>
+          f.id === id
+            ? { ...f, status, error, ...(outputPath ? { outputPath } : {}) }
+            : f,
+        ),
       );
     },
     [],
   );
 
-  const addPaths = useCallback((paths: string[]) => {
-    const items = paths
-      .filter((p) => IMAGE_EXT_RE.test(p))
-      .map(makeItemFromPath);
-    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+  const appendItems = useCallback((incoming: FileItem[]) => {
+    if (incoming.length === 0) return;
+    setFiles((prev) => {
+      const existing = new Set(prev.map((f) => f.path));
+      const fresh = incoming.filter((f) => !existing.has(f.path));
+      return fresh.length > 0 ? [...prev, ...fresh] : prev;
+    });
   }, []);
+
+  const addPaths = useCallback(
+    (paths: string[]) => {
+      appendItems(
+        paths.filter((p) => IMAGE_EXT_RE.test(p)).map(makeItemFromPath),
+      );
+    },
+    [appendItems],
+  );
 
   useTauriFileDrop({ onPaths: addPaths });
 
@@ -127,24 +147,62 @@ export default function ImageCompressorPage() {
     try {
       const result = await open({
         multiple: true,
+        defaultPath: readLastInputDir('image-compressor') || undefined,
         filters: [{ name: t('modules.image-compressor.image'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
       });
       if (!result) return;
       const paths = Array.isArray(result) ? result : [result];
+      if (paths.length > 0) rememberInputPath('image-compressor', paths[0]);
       addPaths(paths);
     } catch {
       // ignore
     }
   }, [addPaths, t]);
 
+  const pickFolder = useCallback(async () => {
+    try {
+      const dir = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: readLastInputDir('image-compressor') || undefined,
+      });
+      if (typeof dir !== 'string' || dir.length === 0) return;
+      try {
+        const scanned = await invoke<
+          { path: string; name: string; size: number }[]
+        >('scan_image_files', { paths: [dir] });
+        appendItems(
+          scanned.map((s) => ({
+            id: `${s.path}-${uid()}`,
+            name: s.name || basename(s.path),
+            path: s.path,
+            size: s.size,
+            status: 'pending' as FileStatus,
+          })),
+        );
+        if (scanned.length === 0) {
+          toast.info(t('modules.image-converter.folderNoImages'));
+        }
+      } catch {
+        // Browser dev / non-Tauri fallback — nothing to scan.
+      }
+    } catch {
+      // ignore
+    }
+  }, [appendItems, t]);
+
   const pickOutputDir = useCallback(async () => {
     try {
-      const dir = await open({ directory: true, multiple: false });
+      const dir = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: outputDir || undefined,
+      });
       if (typeof dir === 'string' && dir.length > 0) setOutputDir(dir);
     } catch {
       // ignore
     }
-  }, []);
+  }, [outputDir, setOutputDir]);
 
   const handleStart = useCallback(async () => {
     if (files.length === 0 || isRunning) return;
@@ -193,9 +251,10 @@ export default function ImageCompressorPage() {
       const outputByInput = new Map(res.map((r) => [r.input, r]));
       let succeeded = 0;
       for (const f of validFiles) {
-        if (outputByInput.has(f.path)) {
+        const hit = outputByInput.get(f.path);
+        if (hit) {
           succeeded += 1;
-          setFileStatus(f.id, 'done');
+          setFileStatus(f.id, 'done', undefined, hit.output);
         } else {
           setFileStatus(f.id, 'error', t('modules.image-compressor.compressFailed'));
         }
@@ -357,6 +416,20 @@ export default function ImageCompressorPage() {
             >
               <FilePlus2 size={13} />
               {t('modules.image-compressor.selectFiles')}
+            </button>
+            <button
+              type="button"
+              onClick={pickFolder}
+              disabled={isRunning}
+              title={t('common.selectFolder')}
+              className="flex items-center gap-1.5 rounded-[var(--radius-md)] border px-3 py-1.5 text-[12px] transition-colors duration-150 disabled:opacity-50"
+              style={{
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-muted)',
+              }}
+            >
+              <FolderOpen size={13} />
+              {t('common.selectFolder')}
             </button>
             <button
               type="button"

@@ -400,6 +400,8 @@ const en = {
       sizeInfo: 'Original {{origW}}×{{origH}} · Crop {{cropW}}×{{cropH}}',
       readSizeFailed: 'Cannot read image dimensions',
       loadFailed: 'Image load failed (invalid path or unsupported format)',
+      selectFolder: 'Select folder',
+      folderNoImages: 'No supported images were found in that folder',
     },
     'mpkg-extractor': {
       title: 'MPKG Extractor',
@@ -448,9 +450,14 @@ const en = {
       title: 'NCM Decryptor',
       desc: 'Decrypt NetEase Cloud .ncm files',
       pageDesc: 'Decrypt NetEase Cloud .ncm encrypted audio to MP3 / FLAC with metadata and cover art preserved.',
-      listen: 'Add to player to preview',
+      listen: 'Preview',
       listenShort: 'Preview',
       decryptDone: 'Decryption complete · {{count}} files',
+      outputFormat: 'Output format',
+      outputFormatAuto: 'Auto (keep original quality)',
+      outputFormatHint: 'NCM wraps the original MP3 / FLAC stream and is restored bit-exactly — no re-encoding.',
+      outputDir: 'Output folder',
+      selectFiles: 'Select NCM files',
     },
     'audio-converter': {
       title: 'Audio Transcoder',
@@ -867,6 +874,17 @@ const en = {
     convertComplete: 'Conversion complete',
     convertFailed: 'Conversion failed',
     addedToPlaylist: 'Added to playlist',
+  },
+  preview: {
+    preview: 'Preview',
+    result: 'Preview result',
+    close: 'Close',
+    openExternal: 'Open with default app',
+    openExternalShort: 'Open',
+    desktopOnly: 'This is the browser preview — in-app preview and playback require the desktop app.',
+    unsupportedType: 'This file type cannot be previewed in-app.',
+    unplayable: 'Cannot play this file — the codec may be unsupported.',
+    audioHint: 'Built-in preview · control playback and volume below',
   },
 };
 

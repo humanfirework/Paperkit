@@ -2,28 +2,26 @@
 //!
 //! Ports the well-known ncmdump algorithm to pure Rust using the `aes` crate:
 //! - AES-128-ECB decrypt of `core_key` (audio stream key) and `meta_key` (JSON
-//!   metadata).
-//! - RC4-variant S-box key stream for the audio payload.
+//!   metadata), after XOR de-obfuscation (`0x64` / `0x63`).
+//! - NCM's modified RC4-variant S-box key stream for the audio payload.
 //! - Magic-byte format detection (`fLaC` / `ID3` / `0xFF`).
 //!
 //! File format reference (all integers little-endian):
 //! ```text
-//! offset 0   : 8 bytes magic = "CTENCKED"
-//! offset 8   : 2 bytes (gap)
+//! offset 0   : 8 bytes magic = "CTENFDAM"
+//! offset 8   : 2 bytes gap
 //! offset 10  : 4 bytes LE = core_key_len
-//! offset 14  : core_key_len bytes = AES-128-ECB(core_key_aes_key, core_key_data)
-//!             After decryption: base64-decode, strip "neteasecloudmusic" (17 chars)
-//!             → audio_stream_key (typically 256 bytes).
-//! +2 bytes   : gap
-//! +4 bytes LE: meta_key_len
-//! +meta_key_len: AES-128-ECB(meta_key_aes_key, meta_key_data)
-//!             After decryption: base64-decode, strip "163 key(Don't modify):" (22 chars)
-//!             → JSON metadata string.
+//! offset 14  : core_key_len bytes = XOR(0x64, AES-128-ECB(core_key_aes_key, core_key_data))
+//!             After XOR + decrypt: ASCII "neteasecloudmusic" (17 bytes) followed by
+//!             the raw audio_stream_key bytes.
+//! +0 bytes   : (no gap) 4 bytes LE = meta_key_len
+//! +meta_key_len: metadata block. XOR(0x63) yields ASCII "163 key(Don't modify):" (22 bytes)
+//!             + base64(AES-128-ECB(meta_key_aes_key, "music:" + JSON metadata)).
 //! +4 bytes   : CRC32 (skipped)
-//! +5 bytes   : marker (skipped)
-//! +4 bytes LE: image_size
+//! +5 bytes   : gap (skipped)
+//! +4 bytes LE: cover image size
 //! +image_size: album cover image (JPEG/PNG)
-//! remaining  : encrypted audio stream
+//! remaining  : RC4-variant encrypted audio stream (source MP3 / FLAC, bit-exact)
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -37,25 +35,35 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// AES-128 key for decrypting the core (audio stream) key blob.
-/// Hex: `687A48524C6D776F3563525636487247` (16 bytes).
+/// ASCII: `hzHRAmso5kInbaxW` (hex 687A4852416D736F356B496E62617857).
 const CORE_KEY_AES: [u8; 16] = [
-    0x68, 0x7A, 0x48, 0x52, 0x4C, 0x6D, 0x77, 0x6F, 0x35, 0x63, 0x52, 0x56, 0x36, 0x48, 0x72, 0x47,
+    0x68, 0x7A, 0x48, 0x52, 0x41, 0x6D, 0x73, 0x6F, 0x35, 0x6B, 0x49, 0x6E, 0x62, 0x61, 0x78, 0x57,
 ];
 
-/// AES-128 key for decrypting the metadata key blob.
-/// Hex: `2331346DA570A1BD30D6F0AA39A0D568` (16 bytes).
+/// AES-128 key for decrypting the metadata blob.
+/// ASCII: `#14ljk_!\]&0U<'(`
+/// (hex 2331346C6A6B5F215C5D2630553C2728).
 const META_KEY_AES: [u8; 16] = [
-    0x23, 0x31, 0x34, 0x6D, 0xA5, 0x70, 0xA1, 0xBD, 0x30, 0xD6, 0xF0, 0xAA, 0x39, 0xA0, 0xD5, 0x68,
+    0x23, 0x31, 0x34, 0x6C, 0x6A, 0x6B, 0x5F, 0x21, 0x5C, 0x5D, 0x26, 0x30, 0x55, 0x3C, 0x27, 0x28,
 ];
 
 /// Magic header at the start of every NCM file.
-const NCM_MAGIC: &[u8; 8] = b"CTENCKED";
+const NCM_MAGIC: &[u8; 8] = b"CTENFDAM";
 
-/// Prefix stripped from the decrypted+base64-decoded core key blob.
+/// XOR mask applied to the encrypted core key bytes before AES decryption.
+const CORE_KEY_XOR: u8 = 0x64;
+
+/// XOR mask applied to the metadata block before stripping the prefix.
+const META_KEY_XOR: u8 = 0x63;
+
+/// Prefix stripped from the AES-decrypted core key blob.
 const CORE_KEY_PREFIX: &[u8] = b"neteasecloudmusic";
 
-/// Prefix stripped from the decrypted+base64-decoded metadata key blob.
+/// ASCII prefix found at the start of the XOR-decoded metadata block.
 const META_KEY_PREFIX: &[u8] = b"163 key(Don't modify):";
+
+/// Prefix stripped from the AES-decrypted metadata plaintext.
+const META_JSON_PREFIX: &[u8] = b"music:";
 
 type Aes128EcbDec = Decryptor<aes::Aes128>;
 
@@ -151,38 +159,44 @@ fn dedupe_path(path: &Path) -> PathBuf {
 /// RC4 KSA). Returns a 256-entry permutation.
 fn build_key_box(stream_key: &[u8]) -> [u8; 256] {
     let mut box_ = [0u8; 256];
-    for i in 0..256 {
-        box_[i] = i as u8;
+    for (i, slot) in box_.iter_mut().enumerate() {
+        *slot = i as u8;
     }
     let key_len = stream_key.len().max(1);
-    let mut j: u16 = 0;
+    let mut c: usize = 0;
+    let mut last_byte: usize = 0;
+    let mut key_offset: usize = 0;
     for i in 0..256 {
-        let ki = stream_key[i % key_len] as u16;
-        j = (box_[i] as u16 + j + ki) & 0xff;
-        box_.swap(i, j as usize);
+        let swap = box_[i];
+        c = (swap as usize + last_byte + stream_key[key_offset] as usize) & 0xff;
+        key_offset += 1;
+        if key_offset >= key_len {
+            key_offset = 0;
+        }
+        box_[i] = box_[c];
+        box_[c] = swap;
+        last_byte = c;
     }
     box_
 }
 
 /// Decrypt the NCM audio payload in place using the supplied key box.
 ///
-/// Uses the canonical ncmdump variant:
+/// NCM's modified RC4 variant has NO persistent PRGA state between bytes: the
+/// PRGA index is derived from the byte position (`j = (i + 1) & 0xff`), so
+/// the same formula works on the whole buffer and on 0x8000-byte chunks.
 /// ```text
-/// j = 0; k = 0
 /// for i in 0..len:
-///     j = (j + 1) & 0xff
-///     k = (box[j] + k) & 0xff
-///     out[i] = enc[i] ^ box[(box[j] + box[k]) & 0xff]
+///     j = (i + 1) & 0xff
+///     out[i] = enc[i] ^ box[(box[j] + box[(box[j] + j) & 0xff]) & 0xff]
 /// ```
 fn decrypt_audio(encrypted: &[u8], box_: &[u8; 256]) -> Vec<u8> {
     let mut out = encrypted.to_vec();
-    let mut j: usize = 0;
-    let mut k: usize = 0;
-    for byte in out.iter_mut() {
-        j = (j + 1) & 0xff;
-        k = (box_[j] as usize + k) & 0xff;
-        let t = (box_[j] as usize + box_[k] as usize) & 0xff;
-        *byte ^= box_[t];
+    for (i, byte) in out.iter_mut().enumerate() {
+        let j = (i + 1) & 0xff;
+        let k = (box_[j] as usize + j) & 0xff;
+        let idx = (box_[j] as usize + box_[k] as usize) & 0xff;
+        *byte ^= box_[idx];
     }
     out
 }
@@ -225,44 +239,107 @@ fn read_u32_le(buf: &[u8]) -> Result<u32> {
 
 /// Subset of the NCM metadata JSON we care about. All fields optional — the
 /// real blob contains many more keys we don't read.
+///
+/// Real-world shapes (from NetEase NCM files):
+/// ```json
+/// { "format": "mp3", "musicName": "春擬き",
+///   "artist": [["やなぎなぎ", "18303"]], "album": "Follow My Tracks" }
+/// ```
+/// Older/alternative variants use `artist: [{"name": "..."}]` and
+/// `album: {"name": "..."}`; DJ programs wrap a `mainMusic` object plus
+/// `programName`.
 #[derive(Debug, Default, Deserialize)]
 struct NcmMetadata {
     #[serde(default)]
     format: Option<String>,
     #[serde(default, rename = "musicName")]
     music_name: Option<String>,
-    #[serde(default)]
-    artist: Option<Vec<NcmArtist>>,
-    #[serde(default)]
-    album: Option<NcmAlbum>,
+    #[serde(default, rename = "programName")]
+    program_name: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_artists")]
+    artist: Vec<String>,
+    #[serde(default, deserialize_with = "deserialize_album")]
+    album: Option<String>,
+    #[serde(default, rename = "mainMusic")]
+    main_music: Option<Box<NcmMetadata>>,
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct NcmArtist {
-    #[serde(default)]
-    name: Option<String>,
+/// Accept `["A", "B"]`, `[["A", 123], ...]`, or `[{"name": "A"}, ...]`.
+fn deserialize_artists<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    let Some(items) = value.as_array() else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for item in items {
+        let name = match item {
+            serde_json::Value::String(s) => Some(s.clone()),
+            serde_json::Value::Array(parts) => parts
+                .first()
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            serde_json::Value::Object(obj) => obj
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            _ => None,
+        };
+        if let Some(name) = name {
+            if !name.trim().is_empty() {
+                out.push(name);
+            }
+        }
+    }
+    Ok(out)
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct NcmAlbum {
-    #[serde(default)]
-    name: Option<String>,
+/// Accept a plain string (the modern shape) or `{"name": "..."}`.
+fn deserialize_album<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let name = match &value {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Object(obj) => obj
+            .get("name")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        _ => None,
+    };
+    Ok(name.filter(|s| !s.trim().is_empty()))
 }
 
 impl NcmMetadata {
-    fn first_artist_name(&self) -> Option<String> {
-        self.artist
-            .as_ref()
-            .and_then(|a| a.first())
-            .and_then(|a| a.name.clone())
+    fn title(&self) -> Option<String> {
+        self.music_name
+            .clone()
             .filter(|s| !s.trim().is_empty())
+            .or_else(|| self.program_name.clone().filter(|s| !s.trim().is_empty()))
+            .or_else(|| self.main_music.as_ref().and_then(|m| m.title()))
+    }
+
+    fn artist_display(&self) -> Option<String> {
+        if !self.artist.is_empty() {
+            return Some(self.artist.join(" / "));
+        }
+        self.main_music.as_ref().and_then(|m| m.artist_display())
     }
 
     fn album_name(&self) -> Option<String> {
         self.album
-            .as_ref()
-            .and_then(|a| a.name.clone())
+            .clone()
             .filter(|s| !s.trim().is_empty())
+            .or_else(|| self.main_music.as_ref().and_then(|m| m.album_name()))
     }
 }
 
@@ -281,40 +358,18 @@ pub fn convert_ncm(input: &Path, opts: &NcmOptions) -> Result<NcmResult> {
     let result = decode_ncm_bytes(&raw)
         .with_context(|| format!("failed to decode ncm: {}", input.display()))?;
 
-    // Determine the output format. Explicit override wins, otherwise use the
-    // format from the metadata blob if it's a recognised value, falling back
-    // to magic-byte detection of the decrypted audio.
-    let mut format = opts
-        .output_format
-        .as_deref()
-        .map(|s| s.to_ascii_lowercase())
-        .filter(|s| s == "mp3" || s == "flac")
-        .or_else(|| {
-            result
-                .metadata
-                .format
-                .as_deref()
-                .map(|s| s.to_ascii_lowercase())
-                .filter(|s| s == "mp3" || s == "flac")
-        })
-        .unwrap_or_else(|| detect_audio_format(&result.audio).to_string());
+    // NCM never transcodes audio — it carries the original MP3 or FLAC stream
+    // bit-exactly. Always trust the decrypted payload's magic bytes for the
+    // output extension so we never write FLAC bytes into a `.mp3` file (or
+    // vice-versa) when the caller's format hint disagrees. `opts.output_format`
+    // is kept for API compatibility but cannot override the real container.
+    let format = detect_audio_format(&result.audio).to_string();
 
-    // If the caller didn't pick an explicit format but the metadata format
-    // disagrees with what the audio magic bytes actually say, trust the bytes.
-    if opts.output_format.is_none() {
-        let detected = detect_audio_format(&result.audio);
-        if detected != format.as_str() {
-            format = detected.to_string();
-        }
-    }
-
-    // Build the output filename.
+    // Build the output filename from the embedded title, falling back to the
+    // original .ncm file stem.
     let base_name = result
         .metadata
-        .music_name
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| s.to_string())
+        .title()
         .unwrap_or_else(|| {
             input
                 .file_stem()
@@ -340,8 +395,8 @@ pub fn convert_ncm(input: &Path, opts: &NcmOptions) -> Result<NcmResult> {
         input: input.to_string_lossy().into_owned(),
         output: out_path.to_string_lossy().into_owned(),
         format,
-        title: result.metadata.music_name.clone(),
-        artist: result.metadata.first_artist_name(),
+        title: result.metadata.title(),
+        artist: result.metadata.artist_display(),
         album: result.metadata.album_name(),
         has_cover: result.has_cover,
     })
@@ -353,6 +408,37 @@ struct DecodedNcm {
     audio: Vec<u8>,
     metadata: NcmMetadata,
     has_cover: bool,
+}
+
+/// Read a little-endian u32 at `*pos`, advancing the cursor by 4.
+fn read_u32_at(raw: &[u8], pos: &mut usize, what: &str) -> Result<u32> {
+    if *pos + 4 > raw.len() {
+        bail!(
+            "truncated {what} (need 4 bytes at offset {}, file is {} bytes)",
+            *pos,
+            raw.len()
+        );
+    }
+    let value = read_u32_le(&raw[*pos..*pos + 4])?;
+    *pos += 4;
+    Ok(value)
+}
+
+/// Take `len` bytes at `*pos`, advancing the cursor; bounds-checked.
+fn take<'a>(raw: &'a [u8], pos: &mut usize, len: usize, what: &str) -> Result<&'a [u8]> {
+    let end = pos
+        .checked_add(len)
+        .ok_or_else(|| anyhow!("offset overflow while reading {what}"))?;
+    if end > raw.len() {
+        bail!(
+            "truncated {what} block (need {len} bytes at offset {}, file is {} bytes)",
+            *pos,
+            raw.len()
+        );
+    }
+    let slice = &raw[*pos..end];
+    *pos = end;
+    Ok(slice)
 }
 
 /// Pure in-memory decoder — does no filesystem I/O. Used by [`convert_ncm`]
@@ -372,86 +458,91 @@ fn decode_ncm_bytes(raw: &[u8]) -> Result<DecodedNcm> {
     let mut pos = 8usize;
 
     // Gap (2 bytes) before core key length.
-    pos = pos
-        .checked_add(2)
-        .ok_or_else(|| anyhow!("offset overflow (core gap)"))?;
+    let _gap = take(raw, &mut pos, 2, "header gap")?;
 
-    let core_key_len = read_u32_le(&raw[pos..pos + 4])? as usize;
-    pos = pos
-        .checked_add(4)
-        .ok_or_else(|| anyhow!("offset overflow (core_key_len)"))?;
-    if pos + core_key_len > raw.len() {
-        bail!("truncated core key block");
+    let core_key_len = read_u32_at(raw, &mut pos, "core key length")? as usize;
+    if core_key_len == 0 || core_key_len > 4096 {
+        bail!("invalid core key length: {core_key_len}");
     }
-    let core_key_data = &raw[pos..pos + core_key_len];
-    pos += core_key_len;
+    let core_key_data = take(raw, &mut pos, core_key_len, "core key")?;
 
-    // 1. AES-128-ECB decrypt the core key.
-    let core_decrypted = aes_ecb_decrypt(&CORE_KEY_AES, core_key_data)?;
-    // 2. Base64-decode.
-    let core_b64_decoded = BASE64_STANDARD
-        .decode(&core_decrypted)
-        .map_err(|e| anyhow!("core key base64 decode failed: {e}"))?;
-    // 3. Strip "neteasecloudmusic" prefix → stream key.
-    let stream_key = strip_prefix(&core_b64_decoded, CORE_KEY_PREFIX)?.to_vec();
+    // 1. XOR 0x64 de-obfuscation.
+    // 2. AES-128-ECB decrypt (PKCS7).
+    // 3. Strip "neteasecloudmusic" → raw RC4 stream key bytes (NOT base64).
+    let mut core_xored = core_key_data.to_vec();
+    for byte in &mut core_xored {
+        *byte ^= CORE_KEY_XOR;
+    }
+    let core_decrypted = aes_ecb_decrypt(&CORE_KEY_AES, &core_xored)?;
+    let stream_key = strip_prefix(&core_decrypted, CORE_KEY_PREFIX)?.to_vec();
     if stream_key.is_empty() {
         bail!("empty stream key after stripping prefix");
     }
 
-    // Gap (2 bytes) before meta key length.
-    pos = pos
-        .checked_add(2)
-        .ok_or_else(|| anyhow!("offset overflow (meta gap)"))?;
-    if pos + 4 > raw.len() {
-        bail!("truncated meta key length");
+    // Metadata block follows immediately — there is NO gap here in real NCM
+    // files (verified against real NetEase downloads).
+    let meta_key_len = read_u32_at(raw, &mut pos, "metadata length")? as usize;
+    if meta_key_len == 0 || meta_key_len > 4 * 1024 * 1024 {
+        bail!("invalid metadata length: {meta_key_len}");
     }
-    let meta_key_len = read_u32_le(&raw[pos..pos + 4])? as usize;
-    pos = pos
-        .checked_add(4)
-        .ok_or_else(|| anyhow!("offset overflow (meta_key_len)"))?;
-    if pos + meta_key_len > raw.len() {
-        bail!("truncated meta key block");
-    }
-    let meta_key_data = &raw[pos..pos + meta_key_len];
-    pos += meta_key_len;
+    let meta_data = take(raw, &mut pos, meta_key_len, "metadata")?;
 
-    // 4. AES-128-ECB decrypt the metadata key.
-    let meta_decrypted = aes_ecb_decrypt(&META_KEY_AES, meta_key_data)?;
-    // 5. Base64-decode.
-    let meta_b64_decoded = BASE64_STANDARD
-        .decode(&meta_decrypted)
-        .map_err(|e| anyhow!("meta key base64 decode failed: {e}"))?;
-    // 6. Strip "163 key(Don't modify):" prefix → JSON metadata string.
-    let meta_json_bytes = strip_prefix(&meta_b64_decoded, META_KEY_PREFIX)?;
-    let metadata: NcmMetadata = serde_json::from_slice(meta_json_bytes)
-        .map_err(|e| anyhow!("metadata json parse failed: {e}"))?;
-
-    // 7. Skip CRC32 (4 bytes) + 5-byte marker.
-    pos = pos
-        .checked_add(4 + 5)
-        .ok_or_else(|| anyhow!("offset overflow (crc+marker)"))?;
-    if pos + 4 > raw.len() {
-        bail!("truncated image size field");
+    // 4. XOR 0x63 → ASCII "163 key(Don't modify):" + base64 ciphertext.
+    let mut meta_xored = meta_data.to_vec();
+    for byte in &mut meta_xored {
+        *byte ^= META_KEY_XOR;
     }
-    let image_size = read_u32_le(&raw[pos..pos + 4])? as usize;
-    pos = pos
-        .checked_add(4)
-        .ok_or_else(|| anyhow!("offset overflow (image_size)"))?;
+    let meta_b64 = strip_prefix(&meta_xored, META_KEY_PREFIX)?;
+    // 5. Base64 decode → AES-128-ECB decrypt → "music:" + JSON.
+    let meta_cipher = BASE64_STANDARD
+        .decode(meta_b64)
+        .map_err(|e| anyhow!("metadata base64 decode failed: {e}"))?;
+    let meta_decrypted = aes_ecb_decrypt(&META_KEY_AES, &meta_cipher)?;
+    let meta_json_bytes: &[u8] = if meta_decrypted.starts_with(META_JSON_PREFIX) {
+        &meta_decrypted[META_JSON_PREFIX.len()..]
+    } else {
+        &meta_decrypted[..]
+    };
+    // Metadata is optional context — a malformed JSON blob must not block the
+    // audio decryption itself. Log and fall back to an empty metadata object.
+    let metadata: NcmMetadata = match serde_json::from_slice(meta_json_bytes) {
+        Ok(m) => m,
+        Err(e) => {
+            log::warn!("[ncm] metadata json parse failed (continuing without tags): {e}");
+            NcmMetadata::default()
+        }
+    };
+
+    // 6. Skip CRC32 (4 bytes) + 5-byte gap.
+    let _crc = read_u32_at(raw, &mut pos, "crc32")?;
+    let _gap2 = take(raw, &mut pos, 5, "footer gap")?;
+
+    let image_size = read_u32_at(raw, &mut pos, "cover size")? as usize;
+    let _cover = take(raw, &mut pos, image_size, "cover image")?;
     let has_cover = image_size > 0;
-    if pos + image_size > raw.len() {
-        bail!("truncated image block (declared {image_size} bytes)");
-    }
-    pos += image_size;
 
-    // 8. Remaining bytes = encrypted audio stream.
+    // 7. Remaining bytes = encrypted audio stream.
     let encrypted_audio = &raw[pos..];
     if encrypted_audio.is_empty() {
-        bail!("no audio payload after image block");
+        bail!("no audio payload after cover image");
     }
 
-    // 9. RC4-variant S-box decryption.
+    // 8. NCM RC4-variant decryption.
     let key_box = build_key_box(&stream_key);
     let audio = decrypt_audio(encrypted_audio, &key_box);
+
+    // Sanity-check: the decrypted payload should look like a known audio
+    // container. If not, the file is corrupt / unsupported — tell the user
+    // instead of silently writing garbage.
+    let looks_valid = audio.starts_with(b"fLaC")
+        || audio.starts_with(b"ID3")
+        || audio.first().map(|b| *b == 0xFF).unwrap_or(false);
+    if !looks_valid {
+        bail!(
+            "decrypted audio has unexpected header {:02X?} (file may be corrupt or use an unsupported NCM variant)",
+            &audio[..audio.len().min(4)]
+        );
+    }
 
     Ok(DecodedNcm {
         audio,
@@ -517,80 +608,78 @@ pub fn convert_ncm_batch(
 mod tests {
     use super::*;
 
-    /// Round-trip: build a fake NCM file in memory, decode it, and check we
-    /// recover the expected audio + metadata.
+    /// Compact fixture generated by an independent JS implementation of the
+    /// canonical ncmdump algorithm (same algorithm verified against a real
+    /// NetEase download). Guards against Rust-side self-consistent bugs.
+    const FIXTURE_B64: &str = "Q1RFTkZEQU0BYUAAAAAsztXraer7FFUNRb9h3RcdJ5FtFdl+9TLjE9+mt5hgGJtB7RJhtjP7uQZNKT91vDuLAgjid8TWzvJne6+FtoyIrgAAAFJVUEMIBhpLJwwNRBdDDgwHCgUaSlkAJgQXEisbFBMHMSgAISAxMyEPMwgSVwsVBjIRJDpXNSIAUgQBLSkmIioACzALNFYvABMtJVYtLBdXKDEQDyY2DlEkMzkuNysUCBErAA0SBQslEiECWlYRJy9MCzYSAC9WDjoHMxcTUDEQVg9XDClaKFo0J1YoCgcbVwAtAipILysxBi0TJlUVKTkNMhEnFyFMMhVbGSJeXt6tvu8BAAAAAAgAAACJUE5HDQoaCjs0Yjjhqno+1eM8pLSY/9yShgkgUPHh7iStcZ/tz98=";
+
     #[test]
-    fn build_and_decode_roundtrip() {
-        // --- Build the plaintext audio stream key (256 bytes, anything works).
-        let stream_key_plain: Vec<u8> = (0u8..=255).cycle().take(256).collect();
-        let mut core_blob = CORE_KEY_PREFIX.to_vec();
-        core_blob.extend_from_slice(&stream_key_plain);
-        let core_b64 = BASE64_STANDARD.encode(&core_blob);
+    fn decodes_canonical_fixture() {
+        let raw = BASE64_STANDARD.decode(FIXTURE_B64).expect("fixture base64");
+        let decoded = decode_ncm_bytes(&raw).expect("fixture should decode");
+        assert!(
+            decoded.audio.starts_with(b"ID3"),
+            "decrypted audio should start with ID3"
+        );
+        assert!(decoded.audio.ends_with(b"FIXTURE-AUDIO-PAYLOAD"));
+        assert!(decoded.has_cover);
+        assert_eq!(decoded.metadata.title().as_deref(), Some("Fixture Song"));
+        assert_eq!(
+            decoded.metadata.artist_display().as_deref(),
+            Some("Fixture Artist")
+        );
+        assert_eq!(decoded.metadata.album_name().as_deref(), Some("Fixture Album"));
+        assert_eq!(detect_audio_format(&decoded.audio), "mp3");
+    }
 
-        // AES-128-ECB encrypt the base64 bytes with the real CORE_KEY_AES.
-        let core_cipher = build_aes_ciphertext(&CORE_KEY_AES, core_b64.as_bytes());
-
-        // --- Build the metadata JSON blob.
-        let metadata_json = serde_json::json!({
-            "format": "flac",
-            "musicName": "Test Song",
-            "artist": [{"name": "Test Artist"}],
-            "album": {"name": "Test Album"},
-        })
-        .to_string();
-        let mut meta_blob = META_KEY_PREFIX.to_vec();
-        meta_blob.extend_from_slice(metadata_json.as_bytes());
-        let meta_b64 = BASE64_STANDARD.encode(&meta_blob);
-        let meta_cipher = build_aes_ciphertext(&META_KEY_AES, meta_b64.as_bytes());
-
-        // --- Build a tiny fake "audio" payload, then encrypt it with the
-        // RC4-variant so decode will recover the plaintext.
+    #[test]
+    fn roundtrip_fake_flac_ncm() {
         let plaintext_audio = b"fLaC\x00\x00\x00\x22 hello ncm test payload";
-        let key_box = build_key_box(&stream_key_plain);
-        // Replicate decrypt_audio to produce the encrypted form (XOR is symmetric
-        // for a fixed key box, but ncmdump's PRGA is stateful — so we re-run the
-        // same loop on the plaintext to get the ciphertext).
-        let encrypted_audio: Vec<u8> = {
-            let mut out = plaintext_audio.to_vec();
-            let mut j: usize = 0;
-            let mut k: usize = 0;
-            for byte in out.iter_mut() {
-                j = (j + 1) & 0xff;
-                k = (key_box[j] as usize + k) & 0xff;
-                let t = (key_box[j] as usize + key_box[k] as usize) & 0xff;
-                *byte ^= key_box[t];
-            }
-            out
-        };
-        // Sanity: re-decrypting the encrypted form gives back the plaintext.
-        assert_eq!(&decrypt_audio(&encrypted_audio, &key_box)[..], plaintext_audio);
-
-        // --- Pack a fake cover image (just bytes).
-        let cover = b"FAKECOVER";
-
-        // --- Assemble the full NCM file.
-        let mut ncm = Vec::new();
-        ncm.extend_from_slice(NCM_MAGIC);
-        ncm.extend_from_slice(&[0u8, 0u8]); // 2-byte gap
-        ncm.extend_from_slice(&(core_cipher.len() as u32).to_le_bytes());
-        ncm.extend_from_slice(&core_cipher);
-        ncm.extend_from_slice(&[0u8, 0u8]); // 2-byte gap
-        ncm.extend_from_slice(&(meta_cipher.len() as u32).to_le_bytes());
-        ncm.extend_from_slice(&meta_cipher);
-        ncm.extend_from_slice(&[0u8; 4]); // CRC32 (skipped)
-        ncm.extend_from_slice(&[0u8; 5]); // marker (skipped)
-        ncm.extend_from_slice(&(cover.len() as u32).to_le_bytes());
-        ncm.extend_from_slice(cover);
-        ncm.extend_from_slice(&encrypted_audio);
-
-        // --- Decode and verify.
+        let ncm = build_fake_ncm("flac", "Test Song", plaintext_audio);
         let decoded = decode_ncm_bytes(&ncm).expect("decode should succeed");
         assert_eq!(&decoded.audio[..], plaintext_audio);
         assert!(decoded.has_cover);
-        assert_eq!(decoded.metadata.format.as_deref(), Some("flac"));
-        assert_eq!(decoded.metadata.music_name.as_deref(), Some("Test Song"));
-        assert_eq!(decoded.metadata.first_artist_name().as_deref(), Some("Test Artist"));
+        assert_eq!(decoded.metadata.title().as_deref(), Some("Test Song"));
+        assert_eq!(decoded.metadata.artist_display().as_deref(), Some("Test Artist"));
         assert_eq!(decoded.metadata.album_name().as_deref(), Some("Test Album"));
+        assert_eq!(detect_audio_format(&decoded.audio), "flac");
+    }
+
+    #[test]
+    fn metadata_accepts_real_legacy_and_dj_shapes() {
+        // Real NetEase shape: artist is an array of [name, id] tuples, album is a string.
+        let real: NcmMetadata = serde_json::from_str(
+            r#"{"format":"mp3","musicName":"春擬き","artist":[["やなぎなぎ","18303"]],"album":"Follow My Tracks"}"#,
+        )
+        .unwrap();
+        assert_eq!(real.title().as_deref(), Some("春擬き"));
+        assert_eq!(real.artist_display().as_deref(), Some("やなぎなぎ"));
+        assert_eq!(real.album_name().as_deref(), Some("Follow My Tracks"));
+
+        // Legacy object shape.
+        let legacy: NcmMetadata = serde_json::from_str(
+            r#"{"format":"flac","musicName":"Old","artist":[{"name":"A"}],"album":{"name":"Alb"}}"#,
+        )
+        .unwrap();
+        assert_eq!(legacy.title().as_deref(), Some("Old"));
+        assert_eq!(legacy.artist_display().as_deref(), Some("A"));
+        assert_eq!(legacy.album_name().as_deref(), Some("Alb"));
+
+        // Multiple artists join with " / ".
+        let multi: NcmMetadata = serde_json::from_str(
+            r#"{"musicName":"M","artist":[["A","1"],["B","2"]],"album":"Alb2"}"#,
+        )
+        .unwrap();
+        assert_eq!(multi.artist_display().as_deref(), Some("A / B"));
+
+        // DJ program wrapper.
+        let dj: NcmMetadata = serde_json::from_str(
+            r#"{"programName":"Prog","mainMusic":{"musicName":"Main","artist":[["C","3"]],"album":"D"}}"#,
+        )
+        .unwrap();
+        assert_eq!(dj.title().as_deref(), Some("Prog"));
+        assert_eq!(dj.artist_display().as_deref(), Some("C"));
+        assert_eq!(dj.album_name().as_deref(), Some("D"));
     }
 
     #[test]
@@ -598,6 +687,13 @@ mod tests {
         let bad = b"NOTENCKED\x00\x00\x00\x00\x00\x00";
         let err = decode_ncm_bytes(bad).unwrap_err();
         assert!(format!("{err}").contains("magic"), "err = {err}");
+    }
+
+    #[test]
+    fn rejects_truncated_file() {
+        let raw = BASE64_STANDARD.decode(FIXTURE_B64).unwrap();
+        let err = decode_ncm_bytes(&raw[..40]).unwrap_err();
+        assert!(format!("{err}").contains("truncated"), "err = {err}");
     }
 
     #[test]
@@ -653,7 +749,7 @@ mod tests {
 
         let mut inputs = Vec::new();
         for i in 0..3 {
-            let ncm = build_fake_ncm(&format!("song{i}"));
+            let ncm = build_fake_ncm("flac", &format!("song{i}"), b"fLaCpayloadbytes");
             let path = dir.join(format!("in{i}.ncm"));
             std::fs::write(&path, &ncm).unwrap();
             inputs.push(path);
@@ -675,6 +771,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn output_format_follows_actual_audio_not_override() {
+        let dir = tempdir();
+        let ncm = build_fake_ncm("flac", "Real Flac", b"fLaCpayloadbytes");
+        let input = dir.join("real.ncm");
+        std::fs::write(&input, &ncm).unwrap();
+        // Caller asks for mp3, but the payload is FLAC — we must not write FLAC
+        // bytes into a .mp3 filename.
+        let opts = NcmOptions {
+            output_format: Some("mp3".to_string()),
+            output_dir: dir.to_string_lossy().into_owned(),
+        };
+        let res = convert_ncm(&input, &opts).expect("convert should succeed");
+        assert_eq!(res.format, "flac");
+        assert!(res.output.ends_with(".flac"));
+        assert_eq!(res.title.as_deref(), Some("Real Flac"));
+    }
+
     // ---- helpers used by tests ----
 
     fn build_aes_ciphertext(key: &[u8; 16], plaintext: &[u8]) -> Vec<u8> {
@@ -683,54 +797,50 @@ mod tests {
         cipher.encrypt_padded_vec_mut::<Pkcs7>(plaintext)
     }
 
-    /// Reuse the round-trip builder to fabricate a complete NCM blob for the
-    /// batch test.
-    fn build_fake_ncm(title: &str) -> Vec<u8> {
-        let stream_key_plain: Vec<u8> = (0u8..=255).cycle().take(256).collect();
-        let mut core_blob = CORE_KEY_PREFIX.to_vec();
-        core_blob.extend_from_slice(&stream_key_plain);
-        let core_b64 = BASE64_STANDARD.encode(&core_blob);
-        let core_cipher = build_aes_ciphertext(&CORE_KEY_AES, core_b64.as_bytes());
+    fn fake_stream_key() -> Vec<u8> {
+        (0u8..64).map(|i| i.wrapping_mul(9).wrapping_add(7)).collect()
+    }
 
+    /// Build an NCM file in the *real* on-disk format (XOR masks, no gaps
+    /// where real files have none, metadata as prefix+base64+AES+"music:").
+    fn build_fake_ncm(format: &str, title: &str, plaintext_audio: &[u8]) -> Vec<u8> {
+        let stream_key = fake_stream_key();
+
+        // Core key: XOR 0x64 of AES("neteasecloudmusic" + raw stream key).
+        let mut core_plain = CORE_KEY_PREFIX.to_vec();
+        core_plain.extend_from_slice(&stream_key);
+        let core_cipher = build_aes_ciphertext(&CORE_KEY_AES, &core_plain);
+        let core_disk: Vec<u8> = core_cipher.iter().map(|b| b ^ CORE_KEY_XOR).collect();
+
+        // Metadata: XOR 0x63 of ("163 key(Don't modify):" + b64(AES("music:" + json))).
         let metadata_json = serde_json::json!({
-            "format": "flac",
+            "format": format,
             "musicName": title,
-            "artist": [{"name": "Artist"}],
-            "album": {"name": "Album"},
-        })
-        .to_string();
-        let mut meta_blob = META_KEY_PREFIX.to_vec();
-        meta_blob.extend_from_slice(metadata_json.as_bytes());
-        let meta_b64 = BASE64_STANDARD.encode(&meta_blob);
-        let meta_cipher = build_aes_ciphertext(&META_KEY_AES, meta_b64.as_bytes());
+            "artist": [["Test Artist", "1"]],
+            "album": "Test Album",
+        });
+        let mut meta_plain = b"music:".to_vec();
+        meta_plain.extend_from_slice(metadata_json.to_string().as_bytes());
+        let meta_cipher = build_aes_ciphertext(&META_KEY_AES, &meta_plain);
+        let mut meta_ascii = META_KEY_PREFIX.to_vec();
+        meta_ascii.extend_from_slice(BASE64_STANDARD.encode(&meta_cipher).as_bytes());
+        let meta_disk: Vec<u8> = meta_ascii.iter().map(|b| b ^ META_KEY_XOR).collect();
 
-        let plaintext_audio = b"fLaCpayloadbytes";
-        let key_box = build_key_box(&stream_key_plain);
-        let encrypted_audio: Vec<u8> = {
-            let mut out = plaintext_audio.to_vec();
-            let mut j = 0usize;
-            let mut k = 0usize;
-            for byte in out.iter_mut() {
-                j = (j + 1) & 0xff;
-                k = (key_box[j] as usize + k) & 0xff;
-                let t = (key_box[j] as usize + key_box[k] as usize) & 0xff;
-                *byte ^= key_box[t];
-            }
-            out
-        };
+        // Audio: apply the symmetric XOR stream.
+        let key_box = build_key_box(&stream_key);
+        let encrypted_audio = decrypt_audio(plaintext_audio, &key_box);
 
         let cover: &[u8] = b"COVER";
 
         let mut ncm = Vec::new();
         ncm.extend_from_slice(NCM_MAGIC);
-        ncm.extend_from_slice(&[0u8, 0u8]);
-        ncm.extend_from_slice(&(core_cipher.len() as u32).to_le_bytes());
-        ncm.extend_from_slice(&core_cipher);
-        ncm.extend_from_slice(&[0u8, 0u8]);
-        ncm.extend_from_slice(&(meta_cipher.len() as u32).to_le_bytes());
-        ncm.extend_from_slice(&meta_cipher);
-        ncm.extend_from_slice(&[0u8; 4]);
-        ncm.extend_from_slice(&[0u8; 5]);
+        ncm.extend_from_slice(&[0x01, 0x61]); // gap bytes seen in real files
+        ncm.extend_from_slice(&(core_disk.len() as u32).to_le_bytes());
+        ncm.extend_from_slice(&core_disk);
+        ncm.extend_from_slice(&(meta_disk.len() as u32).to_le_bytes());
+        ncm.extend_from_slice(&meta_disk);
+        ncm.extend_from_slice(&[0u8; 4]); // CRC32 (skipped)
+        ncm.extend_from_slice(&[0u8; 5]); // footer gap (skipped)
         ncm.extend_from_slice(&(cover.len() as u32).to_le_bytes());
         ncm.extend_from_slice(cover);
         ncm.extend_from_slice(&encrypted_audio);

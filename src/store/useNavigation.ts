@@ -23,15 +23,41 @@ export interface NavigationState {
 const RECENT_FILE_LIMIT = 20;
 const RECENT_MODULE_LIMIT = 5;
 const PIN_KEY = 'nexus-pinned-modules';
+const PIN_MIGRATION_KEY = 'paperkit:pinned-defaults-v1';
+
+/**
+ * Modules pinned out of the box: the two signature Paperkit tools (NetEase
+ * NCM decryption and Wallpaper Engine MPKG extraction). Users can still
+ * unpin them — the one-time migration flag below stops them from coming
+ * back after an explicit unpin.
+ */
+export const DEFAULT_PINNED_MODULES: string[] = ['ncm-decryptor', 'mpkg-extractor'];
 
 const loadPinned = (): string[] => {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PIN_KEY) : null;
-    if (!raw) return [];
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : [];
+    let arr: string[] = [];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        arr = parsed.filter((x) => typeof x === 'string');
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      const migrated = localStorage.getItem(PIN_MIGRATION_KEY) === '1';
+      if (!migrated) {
+        // First run after this default shipped: keep the user's existing pins
+        // and append any missing defaults once.
+        for (const id of DEFAULT_PINNED_MODULES) {
+          if (!arr.includes(id)) arr.push(id);
+        }
+        localStorage.setItem(PIN_MIGRATION_KEY, '1');
+        persistPinned(arr);
+      }
+    }
+    return arr;
   } catch {
-    return [];
+    return [...DEFAULT_PINNED_MODULES];
   }
 };
 

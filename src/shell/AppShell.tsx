@@ -8,6 +8,7 @@ import { useCommandPaletteHotkey } from '../command-palette/useCommandPaletteHot
 import { SettingsModal, useSettings } from '../settings';
 import { ErrorBoundary, Toast } from '../components/ui';
 import { ClipboardHistoryPopup, useClipboardHistoryHotkey } from '../system';
+import MediaPreviewHost from '../modules/_shared/MediaPreview';
 import { useDeepLinkRouting, useGlassEffectLevel } from './useGlobalBoot';
 import { isTauriRuntime } from '../lib/dialog';
 
@@ -120,6 +121,7 @@ export default function AppShell({ children }: AppShellProps) {
       <CommandPalette />
       <SettingsModal />
       <ClipboardHistoryPopup />
+      <MediaPreviewHost />
       <Toast />
     </div>
   );

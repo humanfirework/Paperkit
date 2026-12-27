@@ -770,6 +770,37 @@ async fn copy_file(source: String, output_dir: String) -> Result<String, String>
 }
 
 // ---------------------------------------------------------------------------
+// Filesystem helpers (folder import, size enrichment, in-app previews)
+// ---------------------------------------------------------------------------
+
+/// Expand a mix of image files and folders (recursively) into a flat,
+/// de-duplicated list of supported images with real sizes.
+#[tauri::command]
+async fn scan_image_files(
+    paths: Vec<String>,
+) -> Result<Vec<converters::scan::ScannedFile>, String> {
+    tokio::task::spawn_blocking(move || {
+        let inputs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+        converters::scan::collect_image_files(&inputs)
+    })
+    .await
+    .map_err(|e| format!("scan_image_files join error: {e}"))
+}
+
+/// Return the byte size for each path (0 / missing files yield 0).
+#[tauri::command]
+async fn stat_file_sizes(paths: Vec<String>) -> Result<Vec<u64>, String> {
+    tokio::task::spawn_blocking(move || {
+        paths
+            .iter()
+            .map(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("stat_file_sizes join error: {e}"))
+}
+
+// ---------------------------------------------------------------------------
 // App entrypoint
 // ---------------------------------------------------------------------------
 
@@ -856,6 +887,9 @@ pub fn run() {
             write_file_bytes,
             // Workflow file output
             copy_file,
+            // Filesystem helpers (folder import, size enrichment)
+            scan_image_files,
+            stat_file_sizes,
             // GIF studio (Task 4.2)
             gif_extract_frames,
             gif_compose,

@@ -1,6 +1,9 @@
 // src/shell/BrandMark.tsx
-// Nexus monogram: four rounded tiles (left-top accented) suggesting a
-// launcher grid. Deliberately geometric — no film clapper, no gradients.
+// Paperkit brand mark: same vector geometry as build/icon.svg — a gradient
+// squircle, a geometric white "P", and a cyan play badge hinting at the
+// media tools inside.
+
+import { useId } from 'react';
 
 interface BrandMarkProps {
   size?: number;
@@ -8,50 +11,43 @@ interface BrandMarkProps {
 }
 
 export default function BrandMark({ size = 18, className }: BrandMarkProps) {
+  const gradientId = useId().replace(/:/g, '');
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 18 18"
+      viewBox="0 0 1024 1024"
       fill="none"
       aria-hidden
       className={className}
-      style={{ color: 'var(--color-text)' }}
     >
-      <rect
-        x="0"
-        y="0"
-        width="7.5"
-        height="7.5"
-        rx="2.25"
-        fill="var(--color-accent)"
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#4F46E5" />
+          <stop offset="1" stopColor="#7C3AED" />
+        </linearGradient>
+      </defs>
+      <rect x="64" y="64" width="896" height="896" rx="224" fill={`url(#${gradientId})`} />
+      <path
+        d="M380 310 V724"
+        stroke="#FFFFFF"
+        strokeWidth="120"
+        strokeLinecap="round"
       />
-      <rect
-        x="10.5"
-        y="0"
-        width="7.5"
-        height="7.5"
-        rx="2.25"
-        fill="currentColor"
-        opacity="0.32"
+      <path
+        d="M380 310 H540 A130 130 0 0 1 540 570 H380"
+        stroke="#FFFFFF"
+        strokeWidth="120"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <rect
-        x="0"
-        y="10.5"
-        width="7.5"
-        height="7.5"
-        rx="2.25"
-        fill="currentColor"
-        opacity="0.32"
-      />
-      <rect
-        x="10.5"
-        y="10.5"
-        width="7.5"
-        height="7.5"
-        rx="2.25"
-        fill="currentColor"
-        opacity="0.12"
+      <circle cx="700" cy="690" r="110" fill="#22D3EE" />
+      <path
+        d="M668 650 L742 690 L668 730 Z"
+        fill="#1E1B4B"
+        stroke="#1E1B4B"
+        strokeWidth="24"
+        strokeLinejoin="round"
       />
     </svg>
   );

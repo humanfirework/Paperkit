@@ -2,7 +2,12 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '../../lib/dialog';
-import { resolveOutputDir, useOutputDir } from '../_shared/outputDir';
+import {
+  readLastInputDir,
+  rememberInputPath,
+  resolveOutputDir,
+  useOutputDir,
+} from '../_shared/outputDir';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Film, FolderOpen, Play, UploadCloud } from 'lucide-react';
 import { Button, SegmentedControl, Slider, toast } from '../../components/ui';
@@ -65,9 +70,11 @@ export default function VideoThumbnailerPage() {
     try {
       const selected = await open({
         multiple: false,
+        defaultPath: readLastInputDir('video-thumbnailer') || undefined,
         filters: [{ name: t('modules.video-thumbnailer.video'), extensions: ['mp4', 'webm', 'mkv', 'mov'] }],
       });
       if (typeof selected === 'string') {
+        rememberInputPath('video-thumbnailer', selected);
         setInputPath(selected);
         setResult(null);
         setError('');
@@ -79,12 +86,16 @@ export default function VideoThumbnailerPage() {
 
   const pickOutputDir = useCallback(async () => {
     try {
-      const dir = await open({ directory: true, multiple: false });
+      const dir = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: outputDir || undefined,
+      });
       if (typeof dir === 'string' && dir.length > 0) setOutputDir(dir);
     } catch {
       // ignore
     }
-  }, []);
+  }, [outputDir, setOutputDir]);
 
   const handleStart = useCallback(async () => {
     if (!inputPath) {

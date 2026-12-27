@@ -30,6 +30,38 @@ export const joinPath = (dir: string, name: string): string => {
 };
 
 export const OUTPUT_DIR_STORAGE_PREFIX = 'paperkit:output-dir:';
+export const INPUT_DIR_STORAGE_PREFIX = 'paperkit:input-dir:';
+
+/** Last directory the user opened for input files in `moduleId`, or ''. */
+export const readLastInputDir = (moduleId: string): string => {
+  try {
+    return localStorage.getItem(INPUT_DIR_STORAGE_PREFIX + moduleId) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+/** Remember an explicitly picked input directory for `moduleId`. */
+export const rememberInputFolder = (moduleId: string, dir: string): void => {
+  try {
+    if (dir) {
+      localStorage.setItem(INPUT_DIR_STORAGE_PREFIX + moduleId, dir);
+    } else {
+      localStorage.removeItem(INPUT_DIR_STORAGE_PREFIX + moduleId);
+    }
+  } catch {
+    // Best effort.
+  }
+};
+
+/**
+ * Remember the directory of a just-picked input file, so the next
+ * "选择文件" dialog opens where the user last found their files.
+ */
+export const rememberInputPath = (moduleId: string, filePath: string): void => {
+  const dir = dirOf(filePath);
+  if (dir && dir !== filePath) rememberInputFolder(moduleId, dir);
+};
 
 /** Last directory explicitly picked for `moduleId`, or '' when unset. */
 export const readLastOutputDir = (moduleId: string): string => {
