@@ -140,15 +140,15 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 
 ## 下载与安装
 
-前往 **[GitHub Releases 最新版本页](https://github.com/humanfirework/Paperkit/releases/latest)** 下载对应平台的安装包（当前最新版本：**v2.0.2**）。
+前往 **[GitHub Releases 最新版本页](https://github.com/humanfirework/Paperkit/releases/latest)** 下载对应平台的安装包（当前最新版本：**v2.0.3**）。
 
 | 平台 | 推荐下载文件 | 说明 |
 | --- | --- | --- |
-| **Windows 10 / 11 (x64)** | `Paperkit_2.0.2_x64-setup.exe` | NSIS 安装程序（当前为全机安装模式，首次安装需管理员权限），界面支持中英文 |
-| **Windows (MSI)** | `Paperkit_2.0.2_x64_zh-CN.msi` / `..._en-US.msi` | 适合企业部署或习惯 MSI 的用户 |
-| **macOS (Apple Silicon M1/M2/M3/M4)** | `Paperkit_2.0.2_aarch64.dmg` | 未做 Apple 开发者签名：首次打开如提示「无法验证开发者」，请右键图标 → **打开**（或在「系统设置 → 隐私与安全性」中允许） |
-| **Linux (Debian / Ubuntu)** | `Paperkit_2.0.2_amd64.deb` | `sudo dpkg -i Paperkit_2.0.2_amd64.deb` 安装（WebKitGTK 4.1） |
-| **Linux (通用 AppImage)** | `Paperkit_2.0.2_amd64.AppImage` | 赋予执行权限 `chmod +x *.AppImage` 后直接运行 |
+| **Windows 10 / 11 (x64)** | `Paperkit_2.0.3_x64-setup.exe` | NSIS 安装程序（当前为全机安装模式，首次安装需管理员权限），界面支持中英文 |
+| **Windows (MSI)** | `Paperkit_2.0.3_x64_zh-CN.msi` / `..._en-US.msi` | 适合企业部署或习惯 MSI 的用户 |
+| **macOS (Apple Silicon M1/M2/M3/M4)** | `Paperkit_2.0.3_aarch64.dmg` | 未做 Apple 开发者签名：首次打开如提示「无法验证开发者」，请右键图标 → **打开**（或在「系统设置 → 隐私与安全性」中允许） |
+| **Linux (Debian / Ubuntu)** | `Paperkit_2.0.3_amd64.deb` | `sudo dpkg -i Paperkit_2.0.3_amd64.deb` 安装（WebKitGTK 4.1） |
+| **Linux (通用 AppImage)** | `Paperkit_2.0.3_amd64.AppImage` | 赋予执行权限 `chmod +x *.AppImage` 后直接运行 |
 
 ### FFmpeg 依赖说明（重要）
 

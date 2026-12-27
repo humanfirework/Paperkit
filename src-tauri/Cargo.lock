@@ -3537,7 +3537,7 @@ dependencies = [
 
 [[package]]
 name = "paperkit"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "ab_glyph",
  "aes",

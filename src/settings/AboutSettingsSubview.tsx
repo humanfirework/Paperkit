@@ -2,14 +2,35 @@ import { useState } from 'react';
 import { ExternalLink, Heart, RefreshCw } from 'lucide-react';
 
 // src/settings/AboutSettingsSubview.tsx
-// App identity + check-for-updates (mocked) + external links + credits.
+// App identity + real GitHub release check + external links + credits.
 
-const APP_VERSION = 'v2.0.2';
+import { open as shellOpen } from '@tauri-apps/plugin-shell';
+
+const APP_VERSION = 'v2.0.3';
+const REPO_URL = 'https://github.com/humanfirework/Paperkit';
+const RELEASES_URL = `${REPO_URL}/releases`;
 
 const LINKS: { label: string; url: string }[] = [
-  { label: 'GitHub', url: 'https://github.com/' },
-  { label: '文档', url: 'https://github.com/' },
+  { label: 'GitHub 仓库', url: REPO_URL },
+  { label: '下载与更新日志', url: RELEASES_URL },
 ];
+
+function isNewerVersion(latestTag: string, currentTag: string): boolean {
+  const parse = (v: string) =>
+    v
+      .replace(/^v/i, '')
+      .split('-')[0]
+      .split('.')
+      .map((n) => parseInt(n, 10) || 0);
+  const a = parse(latestTag);
+  const b = parse(currentTag);
+  for (let i = 0; i < 3; i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
 
 const CREDITS: string[] = [
   'FFmpeg — 多媒体处理',
@@ -22,21 +43,46 @@ const CREDITS: string[] = [
 export default function AboutSettingsSubview() {
   const [checking, setChecking] = useState(false);
   const [updateResult, setUpdateResult] = useState<string | null>(null);
+  const [latestUrl, setLatestUrl] = useState<string | null>(null);
+
+  const openExternal = (url: string) => {
+    void shellOpen(url).catch(() => {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
+  };
 
   const checkForUpdates = async () => {
     setChecking(true);
     setUpdateResult(null);
+    setLatestUrl(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10000);
     try {
-      // Tauri updater API wiring is deferred — mock the call so the button
-      // does something visible. Later stages should replace this with
-      // `import { check } from '@tauri-apps/plugin-updater'`.
-      await new Promise((r) => setTimeout(r, 800));
-      setUpdateResult('当前已是最新版本。');
+      const resp = await fetch(
+        'https://api.github.com/repos/humanfirework/Paperkit/releases/latest',
+        {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: controller.signal,
+        }
+      );
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const data = (await resp.json()) as { tag_name?: string; html_url?: string };
+      const tag = data.tag_name ?? '';
+      const pageUrl = data.html_url || RELEASES_URL;
+      if (tag && isNewerVersion(tag, APP_VERSION)) {
+        setUpdateResult(`发现新版本 ${tag}！`);
+        setLatestUrl(pageUrl);
+      } else {
+        setUpdateResult(`当前已是最新版本（${APP_VERSION}）。`);
+      }
     } catch (err) {
-      setUpdateResult('检查更新失败，请稍后重试。');
+      setUpdateResult('检查更新失败：请检查网络连接，或前往下方「下载与更新日志」查看。');
       // eslint-disable-next-line no-console
       console.warn('[about] update check failed:', err);
     } finally {
+      window.clearTimeout(timer);
       setChecking(false);
     }
   };
@@ -93,6 +139,22 @@ export default function AboutSettingsSubview() {
               {updateResult}
             </div>
           )}
+
+          {latestUrl && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => openExternal(latestUrl)}
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--color-accent)',
+                  color: 'var(--color-on-accent, #ffffff)',
+                }}
+              >
+                前往下载新版本 <ExternalLink size={12} />
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -117,6 +179,10 @@ export default function AboutSettingsSubview() {
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => {
+                e.preventDefault();
+                openExternal(link.url);
+              }}
               className="flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2 text-[13px] transition-colors hover:bg-[var(--color-surface)]"
               style={{ color: 'var(--color-text)' }}
             >

@@ -1,6 +1,6 @@
 [package]
 name = "paperkit"
-version = "2.0.2"
+version = "2.0.3"
 description = "Paperkit - a local-first toolbox for files, media and documents"
 authors = ["Paperkit"]
 edition = "2021"

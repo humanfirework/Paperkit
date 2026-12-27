@@ -1,6 +1,6 @@
 {
   "name": "paperkit",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "type": "module",
   "description": "Paperkit - a local-first toolbox for files, media and documents (Tauri 2 + React 19)",
   "scripts": {
