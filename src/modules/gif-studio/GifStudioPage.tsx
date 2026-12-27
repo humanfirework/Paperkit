@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { open, save } from '../../lib/dialog';
-import { useSettings } from '../../settings/useSettings';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -16,6 +15,7 @@ import {
 import { Button, ErrorCard, SegmentedControl, toast } from '../../components/ui';
 import { useFileDrop } from '../_shared/useFileDrop';
 import { useTauriFileDrop, basename } from '../_shared/useTauriFileDrop';
+import { useOutputDir } from '../_shared/outputDir';
 import { spring } from '../../lib/motion';
 
 // src/modules/gif-studio/GifStudioPage.tsx
@@ -236,7 +236,7 @@ export function GifStudioPage() {
   const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>('extract');
   const [inputs, setInputs] = useState<InputItem[]>([]);
-  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('gif-studio');
   const [outputFile, setOutputFile] = useState('');
   const [options, setOptions] = useState<ModeOptions>(DEFAULT_OPTIONS);
   const [run, setRun] = useState<RunState>({ status: 'idle' });
@@ -252,7 +252,6 @@ export function GifStudioPage() {
   const switchMode = useCallback((next: Mode) => {
     setMode(next);
     setInputs([]);
-    setOutputDir('');
     setOutputFile('');
     setRun({ status: 'idle' });
     setResultPath(null);
@@ -336,11 +335,12 @@ export function GifStudioPage() {
   // Auto-resolve an output path from the first input when the user has not
   // picked one — saves a round-trip for single-file modes.
   const resolvedOutput = useMemo((): string => {
-    if (outputIsDir) return outputDir;
+    const firstDir = inputs.length > 0 ? dirOf(inputs[0].path) : '';
+    if (outputIsDir) return outputDir || firstDir;
     if (outputFile) return outputFile;
     if (inputs.length === 0) return '';
     const first = inputs[0];
-    const dir = dirOf(first.path);
+    const dir = firstDir;
     const base = withoutExt(first.name);
     if (mode === 'toVideo') {
       return joinPath(dir, `${base}.${options.videoFormat}`);
@@ -352,11 +352,11 @@ export function GifStudioPage() {
   const startDisabled = useMemo(() => {
     if (run.status === 'running') return true;
     if (inputs.length === 0) return true;
-    if (outputIsDir && !outputDir) return true;
+    if (outputIsDir && !resolvedOutput) return true;
     if (mode === 'watermark' && !options.watermarkText.trim()) return true;
     if (mode === 'crop' && options.endFrame <= options.startFrame) return true;
     return false;
-  }, [run.status, inputs.length, outputIsDir, outputDir, mode, options.watermarkText, options.startFrame, options.endFrame]);
+  }, [run.status, inputs.length, outputIsDir, resolvedOutput, mode, options.watermarkText, options.startFrame, options.endFrame]);
 
   const set = useCallback(
     <K extends keyof ModeOptions>(k: K, v: ModeOptions[K]) =>
@@ -990,7 +990,7 @@ export function GifStudioPage() {
                   {resolvedOutput || t('modules.gif-studio.selectOutput')}
                 </span>
               </button>
-              {!outputIsDir && !outputFile && inputs.length > 0 && (
+              {!outputFile && inputs.length > 0 && (
                 <span className="text-[10px]" style={{ color: 'var(--color-text-subtle)' }}>
                   {t('common.outputSameSourceHint')}
                 </span>

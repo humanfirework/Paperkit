@@ -16,5 +16,6 @@ export default defineModule({
   icon: FileAudio,
   formats: ['MP3', 'FLAC', 'WAV', 'AAC', 'OGG', 'OPUS', 'M4A'],
   description: 'FFmpeg 音频转码，支持码率 / 采样率 / 音量归一化 / 淡入淡出 / 元数据',
+  metadata: { tags: ['音频', '音乐', '转码', 'mp3', 'flac', 'wav', 'aac', 'ogg', 'opus', 'm4a', 'audio', 'convert', 'ffmpeg'] },
   render: lazyModule(() => import('./AudioConverterPage')),
 });

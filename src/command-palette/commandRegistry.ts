@@ -99,6 +99,7 @@ export const getAllCommands = (): CommandMatch[] => {
       group: 'module',
       label: i18n.t(command.label, command.label),
       hint: command.hint ? i18n.t(command.hint, command.hint) : (mod.description ?? mod.formats.join(' · ')),
+      keywords: [...(command.keywords ?? []), ...(mod.metadata?.tags ?? [])],
       icon: Icon,
       action: command.action,
       actions: [
@@ -125,8 +126,12 @@ export const getAllCommands = (): CommandMatch[] => {
     commands.push({
       id: `module:${mod.id}`,
       group: 'module',
-      label: mod.title,
-      hint: mod.description ?? mod.formats.join(' · '),
+      label: i18n.t(`modules.${mod.id}.title`, mod.title),
+      hint: i18n.t(
+        `modules.${mod.id}.desc`,
+        mod.description ?? mod.formats.join(' · '),
+      ),
+      keywords: [...(mod.metadata?.tags ?? []), ...mod.formats],
       icon: Icon,
       action: () => useNavigation.getState().setActiveModule(mod.id),
       actions: [

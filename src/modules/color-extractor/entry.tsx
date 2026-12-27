@@ -15,5 +15,6 @@ export default defineModule({
   icon: Palette,
   formats: ['PNG', 'JPG', 'WebP', 'BMP'],
   description: '从图片中提取主色调，点击复制 HEX',
+  metadata: { tags: ['颜色', '配色', '色板', '主色', 'hex', '取色', 'palette', 'color', '壁纸'] },
   render: lazyModule(() => import('./ColorExtractorPage')),
 });

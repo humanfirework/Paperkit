@@ -46,12 +46,105 @@ const item: Variants = {
   },
 };
 
+function FilterChip({
+  active,
+  label,
+  count,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className="flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors duration-150"
+      style={{
+        color: active ? 'var(--color-accent)' : 'var(--color-text-muted)',
+        backgroundColor: active ? 'var(--color-accent-soft)' : 'var(--color-surface)',
+        boxShadow: active
+          ? 'inset 0 0 0 1px var(--color-accent)'
+          : 'inset 0 0 0 1px var(--color-border-subtle)',
+        fontWeight: active ? 500 : 400,
+      }}
+    >
+      <span>{label}</span>
+      <span className="text-[11px] tnum" style={{ opacity: 0.65 }}>
+        {count}
+      </span>
+    </button>
+  );
+}
+
+function ModuleGrid({
+  modules,
+  onSelectModule,
+  reduced,
+}: {
+  modules: ConverterModule[];
+  onSelectModule: (id: string) => void;
+  reduced: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {modules.map((mod) => {
+        const Icon = mod.icon;
+        const color = groupColorForCategory(mod.category);
+        return (
+          <motion.button
+            key={mod.id}
+            type="button"
+            variants={item}
+            onClick={() => onSelectModule(mod.id)}
+            whileHover={
+              reduced ? undefined : { y: -1, transition: { duration: 0.12 } }
+            }
+            whileTap={reduced ? undefined : { scale: 0.995 }}
+            className="group flex h-[112px] flex-col overflow-hidden rounded-[var(--radius-lg)] p-3.5 text-left transition-colors duration-150 hover:border-[var(--color-border-strong)]"
+            style={{
+              backgroundColor: 'var(--color-surface)',
+              border: '1px solid var(--color-border-subtle)',
+            }}
+          >
+            <span
+              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[var(--radius-md)]"
+              style={{ backgroundColor: color.soft }}
+            >
+              <Icon size={16} style={{ color: color.fg }} />
+            </span>
+            <span
+              className="mt-2.5 block truncate text-[13px] font-medium"
+              style={{ color: 'var(--color-text)' }}
+            >
+              {t(`modules.${mod.id}.title`, mod.title)}
+            </span>
+            <span
+              className="mt-0.5 block truncate text-[12px]"
+              style={{ color: 'var(--color-text-subtle)' }}
+            >
+              {t(`modules.${mod.id}.desc`, {
+                defaultValue: mod.description ?? '',
+              })}
+            </span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
   const openPalette = useCommandPalette((s) => s.open);
   const recentModules = useNavigation((s) => s.recentModules);
   const [graphOpen, setGraphOpen] = useState(false);
+  const [filterCategory, setFilterCategory] = useState<ModuleCategory | 'all'>('all');
 
   const allModules = useMemo(() => {
     const out: ConverterModule[] = [];
@@ -66,18 +159,56 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
   const visibleGroups = useMemo(
     () =>
       SUPER_GROUPS.map((group) => {
-        const modules: ConverterModule[] = [];
-        for (const cat of group.categories) {
-          modules.push(...(modulesByCategory[cat] ?? []));
-        }
-        // AI Assistant is a fixed destination in the sidebar and has its
-        // own entry in the header — keep the group grids to pure tools.
+        const subCategories = group.categories
+          .map((category) => ({
+            category,
+            modules: (modulesByCategory[category] ?? []).filter(
+              (m) => m.id !== 'ai-assistant',
+            ),
+          }))
+          .filter((c) => c.modules.length > 0);
         return {
           group,
-          modules: modules.filter((m) => m.id !== 'ai-assistant'),
+          subCategories,
+          modules: subCategories.flatMap((c) => c.modules),
         };
       }).filter((g) => g.modules.length > 0),
     [modulesByCategory],
+  );
+
+  // Every non-empty category in navigation order — powers the filter chips
+  // and the sub-headings inside multi-category groups (媒体 → 图片/视频/音频).
+  const categoryFilters = useMemo(() => {
+    const counts = new Map<ModuleCategory, number>();
+    for (const g of visibleGroups) {
+      for (const sub of g.subCategories) {
+        counts.set(sub.category, sub.modules.length);
+      }
+    }
+    return SUPER_GROUPS.flatMap((g) => g.categories)
+      .filter((c) => (counts.get(c) ?? 0) > 0)
+      .map((category) => ({ category, count: counts.get(category) ?? 0 }));
+  }, [visibleGroups]);
+
+  const activeFilter: ModuleCategory | 'all' =
+    filterCategory !== 'all' &&
+    categoryFilters.some((c) => c.category === filterCategory)
+      ? filterCategory
+      : 'all';
+
+  const visibleTotal = useMemo(
+    () => visibleGroups.reduce((sum, g) => sum + g.modules.length, 0),
+    [visibleGroups],
+  );
+
+  const filteredModules = useMemo(
+    () =>
+      activeFilter === 'all'
+        ? []
+        : (modulesByCategory[activeFilter] ?? []).filter(
+            (m) => m.id !== 'ai-assistant',
+          ),
+    [activeFilter, modulesByCategory],
   );
 
   const recent = useMemo(
@@ -217,6 +348,31 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
         </div>
       )}
 
+      {/* ===== Category filter chips ===== */}
+      {categoryFilters.length > 1 && visibleGroups.length > 1 && (
+        <div
+          className="mb-7 flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={t('home.filterByCategory', '按分类筛选')}
+        >
+          <FilterChip
+            active={activeFilter === 'all'}
+            label={t('home.allCategories', '全部')}
+            count={visibleTotal}
+            onClick={() => setFilterCategory('all')}
+          />
+          {categoryFilters.map(({ category, count }) => (
+            <FilterChip
+              key={category}
+              active={activeFilter === category}
+              label={t(`nav.${category}`, category)}
+              count={count}
+              onClick={() => setFilterCategory(category)}
+            />
+          ))}
+        </div>
+      )}
+
       {/* ===== Empty state ===== */}
       {visibleGroups.length === 0 && (
         <div
@@ -231,78 +387,97 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
         </div>
       )}
 
-      {/* ===== Grouped module grids ===== */}
-      {visibleGroups.map(({ group, modules }) => {
-        return (
-          <motion.section
-            key={group.id}
-            variants={grid}
-            initial={reduced ? false : 'hidden'}
-            animate="visible"
-            className="mb-9"
-          >
-            <div className="mb-3 flex items-baseline gap-2">
-              <h2
-                className="text-[13px] font-semibold"
-                style={{ color: 'var(--color-text)' }}
-              >
-                {t(group.labelKey, group.fallbackLabel)}
-              </h2>
-              <span
-                className="text-[12px] tnum"
-                style={{ color: 'var(--color-text-subtle)' }}
-              >
-                {modules.length}
-              </span>
-            </div>
+      {/* ===== Filtered single-category view ===== */}
+      {activeFilter !== 'all' && (
+        <motion.section
+          key={`filter-${activeFilter}`}
+          variants={grid}
+          initial={reduced ? false : 'hidden'}
+          animate="visible"
+          className="mb-9"
+        >
+          <div className="mb-3 flex items-baseline gap-2">
+            <h2
+              className="text-[13px] font-semibold"
+              style={{ color: 'var(--color-text)' }}
+            >
+              {t(`nav.${activeFilter}`, activeFilter)}
+            </h2>
+            <span
+              className="text-[12px] tnum"
+              style={{ color: 'var(--color-text-subtle)' }}
+            >
+              {filteredModules.length}
+            </span>
+          </div>
+          <ModuleGrid
+            modules={filteredModules}
+            onSelectModule={onSelectModule}
+            reduced={reduced}
+          />
+        </motion.section>
+      )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {modules.map((mod) => {
-                const Icon = mod.icon;
-                const color = groupColorForCategory(mod.category);
-                return (
-                  <motion.button
-                    key={mod.id}
-                    type="button"
-                    variants={item}
-                    onClick={() => onSelectModule(mod.id)}
-                    whileHover={
-                      reduced ? undefined : { y: -1, transition: { duration: 0.12 } }
-                    }
-                    whileTap={reduced ? undefined : { scale: 0.995 }}
-                    className="group flex h-[112px] flex-col overflow-hidden rounded-[var(--radius-lg)] p-3.5 text-left transition-colors duration-150 hover:border-[var(--color-border-strong)]"
-                    style={{
-                      backgroundColor: 'var(--color-surface)',
-                      border: '1px solid var(--color-border-subtle)',
-                    }}
-                  >
-                    <span
-                      className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[var(--radius-md)]"
-                      style={{ backgroundColor: color.soft }}
-                    >
-                      <Icon size={16} style={{ color: color.fg }} />
-                    </span>
-                    <span
-                      className="mt-2.5 block truncate text-[13px] font-medium"
-                      style={{ color: 'var(--color-text)' }}
-                    >
-                      {t(`modules.${mod.id}.title`, mod.title)}
-                    </span>
-                    <span
-                      className="mt-0.5 block truncate text-[12px]"
-                      style={{ color: 'var(--color-text-subtle)' }}
-                    >
-                      {t(`modules.${mod.id}.desc`, {
-                        defaultValue: mod.description ?? '',
-                      })}
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </motion.section>
-        );
-      })}
+      {/* ===== Grouped module grids (with category sub-headings) ===== */}
+      {activeFilter === 'all' &&
+        visibleGroups.map(({ group, subCategories, modules }) => {
+          return (
+            <motion.section
+              key={group.id}
+              variants={grid}
+              initial={reduced ? false : 'hidden'}
+              animate="visible"
+              className="mb-9"
+            >
+              <div className="mb-3 flex items-baseline gap-2">
+                <h2
+                  className="text-[13px] font-semibold"
+                  style={{ color: 'var(--color-text)' }}
+                >
+                  {t(group.labelKey, group.fallbackLabel)}
+                </h2>
+                <span
+                  className="text-[12px] tnum"
+                  style={{ color: 'var(--color-text-subtle)' }}
+                >
+                  {modules.length}
+                </span>
+              </div>
+
+              {subCategories.length > 1 ? (
+                subCategories.map(({ category, modules: catModules }) => (
+                  <div key={category} className="mb-5 last:mb-0">
+                    <div className="mb-2 flex items-baseline gap-2 pl-0.5">
+                      <h3
+                        className="text-[12px] font-medium"
+                        style={{ color: 'var(--color-text-muted)' }}
+                      >
+                        {t(`nav.${category}`, category)}
+                      </h3>
+                      <span
+                        className="text-[11px] tnum"
+                        style={{ color: 'var(--color-text-subtle)' }}
+                      >
+                        {catModules.length}
+                      </span>
+                    </div>
+                    <ModuleGrid
+                      modules={catModules}
+                      onSelectModule={onSelectModule}
+                      reduced={reduced}
+                    />
+                  </div>
+                ))
+              ) : (
+                <ModuleGrid
+                  modules={modules}
+                  onSelectModule={onSelectModule}
+                  reduced={reduced}
+                />
+              )}
+            </motion.section>
+          );
+        })}
 
       {/* ===== Module graph (collapsed by default) ===== */}
       {totalModules > 0 && (

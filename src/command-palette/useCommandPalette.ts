@@ -313,7 +313,7 @@ export const computeMatches = (query: string): CommandMatch[] => {
   const reserved = inline.length + quicklinks.length;
   const scored = all
     .map((cmd) => {
-      const { matched, score } = matchCommand(query, cmd.label, cmd.hint);
+      const { matched, score } = matchCommand(query, cmd.label, cmd.hint, cmd.keywords);
       return { cmd, matched, score: score + frecencyBonus(cmd.id) };
     })
     .filter((r) => r.matched)

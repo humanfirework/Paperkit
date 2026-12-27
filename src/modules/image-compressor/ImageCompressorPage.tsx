@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
-import { useSettings } from '../../settings/useSettings';
+import { resolveOutputDir, useOutputDir } from '../_shared/outputDir';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eraser, FilePlus2, FolderOpen, Play } from 'lucide-react';
 import { Button, SegmentedControl, Slider, toast } from '../../components/ui';
@@ -64,7 +64,7 @@ export default function ImageCompressorPage() {
   const [files, setFiles] = useState<FileItem[]>([]);
   const [format, setFormat] = useState<CompressFormat>('JPG');
   const [quality, setQuality] = useState(80);
-  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('image-compressor');
   const [results, setResults] = useState<CompressResultEntry[]>([]);
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
@@ -148,7 +148,9 @@ export default function ImageCompressorPage() {
 
   const handleStart = useCallback(async () => {
     if (files.length === 0 || isRunning) return;
-    if (!outputDir) {
+    // Empty picker = same directory as the first queued image.
+    const targetDir = resolveOutputDir(outputDir, files);
+    if (!targetDir) {
       toast.error(t('modules.image-compressor.outputRequired'));
       return;
     }
@@ -184,7 +186,7 @@ export default function ImageCompressorPage() {
     try {
       const res = await invoke<CompressResultEntry[]>('compress_batch', {
         inputs,
-        outputDir,
+        outputDir: targetDir,
         opts,
       });
       setResults(res);
@@ -439,7 +441,7 @@ export default function ImageCompressorPage() {
               >
                 <FolderOpen size={14} color="var(--color-accent)" />
                 <span className="flex-1 truncate text-left">
-                  {outputDir || t('modules.image-compressor.outputPlaceholder')}
+                  {outputDir || t('common.selectDirSameSource')}
                 </span>
               </button>
             </div>
@@ -448,7 +450,7 @@ export default function ImageCompressorPage() {
               variant="primary"
               size="md"
               loading={isRunning}
-              disabled={files.length === 0 || !outputDir}
+              disabled={files.length === 0 || isRunning}
               onClick={handleStart}
               icon={<Play size={14} />}
             >

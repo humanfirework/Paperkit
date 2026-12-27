@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
 import { useSettings } from '../../settings/useSettings';
 import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
+import { readLastOutputDir, rememberOutputDir } from '../_shared/outputDir';
 import { Eraser, FilePlus2 } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -74,8 +75,15 @@ export default function ImageConverterPage() {
   const [files, setFiles] = useState<FileItem[]>([]);
   const [options, setOptions] = useState<ImageOptions>(() => ({
     ...DEFAULT_IMAGE_OPTIONS,
-    outputDir: useSettings.getState().defaultOutputDir,
+    outputDir:
+      readLastOutputDir('image-converter') ||
+      useSettings.getState().defaultOutputDir,
   }));
+  // Remember an explicitly picked output directory for next time.
+  const handleOptionsChange = useCallback((next: ImageOptions) => {
+    if (next.outputDir) rememberOutputDir('image-converter', next.outputDir);
+    setOptions(next);
+  }, []);
   // Per-file crop rectangles [x, y, w, h] in source pixels; applied only to
   // the files that have an explicit selection via single-input invocations.
   const [cropBoxes, setCropBoxes] = useState<Record<string, CropBox>>({});
@@ -344,7 +352,7 @@ export default function ImageConverterPage() {
         settingsPanel={
           <SettingsPanel
             value={options}
-            onChange={setOptions}
+            onChange={handleOptionsChange}
             fileCount={files.length}
             cropCount={Object.keys(cropBoxes).length}
             onOpenCrop={openCrop}

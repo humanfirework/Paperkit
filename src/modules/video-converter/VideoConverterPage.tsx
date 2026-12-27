@@ -7,6 +7,7 @@ import { Eraser, FilePlus2, FolderOpen } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
 import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
+import { readLastOutputDir, rememberOutputDir } from '../_shared/outputDir';
 import {
   clampParallelJobs,
   makeUniqueName,
@@ -170,7 +171,9 @@ export default function VideoConverterPage() {
   const [files, setFiles] = useState<FileItem[]>([]);
   const [options, setOptions] = useState<VideoOptions>(() => ({
     ...DEFAULT_OPTIONS,
-    outputDir: useSettings.getState().defaultOutputDir,
+    outputDir:
+      readLastOutputDir('video-converter') ||
+      useSettings.getState().defaultOutputDir,
   }));
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
@@ -239,7 +242,10 @@ export default function VideoConverterPage() {
   const pickOutputDir = useCallback(async () => {
     try {
       const dir = await open({ directory: true, multiple: false });
-      if (typeof dir === 'string' && dir.length > 0) set('outputDir', dir);
+      if (typeof dir === 'string' && dir.length > 0) {
+        set('outputDir', dir);
+        rememberOutputDir('video-converter', dir);
+      }
     } catch {
       // ignore
     }

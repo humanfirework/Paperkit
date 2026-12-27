@@ -13,5 +13,6 @@ export default defineModule({
   icon: FileAudio,
   formats: ['MP3', 'AAC', 'FLAC', 'WAV'],
   description: '从视频中提取音轨，输出 MP3 / AAC / FLAC / WAV',
+  metadata: { tags: ['视频', '提取', '音频', '音轨', 'mp3', 'aac', 'flac', 'wav', 'extract', 'audio', 'video'] },
   render: () => <VideoToAudioPage />,
 });

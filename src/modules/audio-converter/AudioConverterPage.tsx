@@ -7,6 +7,7 @@ import { readFile } from '@tauri-apps/plugin-fs';
 import { FolderOpen, Image as ImageIcon } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useTauriFileDrop, basename, withoutExt } from '../_shared/useTauriFileDrop';
+import { useOutputDir } from '../_shared/outputDir';
 import {
   clampParallelJobs,
   makeUniqueName,
@@ -94,7 +95,7 @@ export default function AudioConverterPage() {
   const [fadeOutSec, setFadeOutSec] = useState(3);
   const [meta, setMeta] = useState<AudioMeta>({ title: '', artist: '', album: '' });
   const [coverPath, setCoverPath] = useState('');
-  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('audio-converter');
 
   const [progress, setProgress] = useState<{
     current: number;
@@ -478,7 +479,7 @@ export default function AudioConverterPage() {
           style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface-2)', color: 'var(--color-text)' }}
         >
           <FolderOpen size={14} color="var(--color-accent)" />
-          <span className="truncate">{outputDir || t('common.selectOutputDir')}</span>
+          <span className="truncate">{outputDir || t('common.selectDirSameSource')}</span>
         </button>
       </div>
     </div>

@@ -37,7 +37,7 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 - **隐私零妥协，文件不出电脑**：转换、解密、PDF、文档处理全部在本机完成，不上传服务器、不建账号。只有在线音乐搜索 / 歌词和你主动使用的云端 AI 会发起网络请求（也可切到本地 Ollama 完全离线对话）。
 - **独门转换利器**：内置 **NCM 解密**（网易云加密音频还原 MP3/FLAC）和 **MPKG 提取**（从 Wallpaper Engine 壁纸包中直接解出 MP4 视频），完美承接原 WallPaper-Converter 的老用户。
 - **纯 Rust 原生内核，快且稳**：图像转换（rayon 多线程并行）、PDF、GIF、压缩包、NCM、MPKG 均由 Rust 编译执行；视频与音频转码调用专业级 **FFmpeg**。安装包仅约 12–16 MB，比传统 Electron 软件轻得多。
-- **26 个工具，随手直达**：不用在 20 个网页和小软件之间来回切换。`Ctrl / ⌘ + K` 打开命令面板，支持中文、英文、拼音模糊搜索，一键直达任何工具。
+- **26 个工具，分类清晰、随手直达**：不用在 20 个网页和小软件之间来回切换。首页支持**按 8 大分类一键筛选**，「媒体」下细分图片 / 视频 / 音频、「文档」下细分文档 / 归档；`Ctrl / ⌘ + K` 打开命令面板，支持中文、英文、拼音与**标签关键词**（如 `qrcode`、`sprite`、`zip`）模糊搜索，一键直达任何工具。
 - **诚实可靠，不玩虚的**：批量任务自动防重名覆盖、同名不同目录的文件互不覆盖、实时百分比进度、受控并行转换，半成品的功能明确标注、不硬塞给用户。
 
 ---
@@ -46,7 +46,7 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/home.png" alt="深色主题首页" /><br/><div align="center"><b>深色主题首页</b> · 26 个工具 · 4 大分组</div></td>
+    <td width="50%"><img src="screenshots/home.png" alt="深色主题首页" /><br/><div align="center"><b>深色主题首页</b> · 分类筛选与媒体细分</div></td>
     <td width="50%"><img src="screenshots/home-light.png" alt="浅色主题首页" /><br/><div align="center"><b>浅色主题首页</b> · 明亮清爽</div></td>
   </tr>
   <tr>
@@ -85,7 +85,7 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 | **图片转换** | 批量格式互转与编辑 | 输入/输出：PNG、JPG、WebP、BMP、GIF、ICO、TIFF、AVIF；支持缩放、旋转、翻转、文字水印，以及**按张独立裁剪**（只裁设定过的图片，不影响同批其它图片）。重编码自动去除 EXIF |
 | **图片压缩** | 批量减小体积 | JPG（质量压缩）、PNG（imagequant 256 色调色板量化）、WebP；展示压缩率对比，并行处理 |
 | **GIF 工作室** | GIF 全流程处理 | 拆帧、多图合成、优化、倒放、调速、裁剪、加文字水印、GIF 转视频 |
-| **MPKG 提取** ⭐ | 提取壁纸引擎包内视频 | 从 Wallpaper Engine `.mpkg` 壁纸包中提取内嵌 MP4（二进制扫描 + ZIP 兜底） |
+| **MPKG 提取** ⭐ | 提取壁纸引擎包内视频 | 从 Wallpaper Engine `.mpkg` 壁纸包中提取内嵌 MP4（二进制扫描 + ZIP 兜底），提取后可一键打开输出目录 |
 | **颜色提取** | 提取图片主色调 | 主色提取与色板展示，一键复制 HEX |
 | **二维码工具** | 生成与解析二维码 | 生成带尺寸/边距选项的二维码 PNG；读取图片解析二维码内容 |
 
@@ -198,7 +198,7 @@ sudo apt update && sudo apt install ffmpeg
 
 Paperkit 针对"文件多、转换杂、怕覆盖原文件"的场景做了统一约定：
 
-1. **三级输出目录决策**：模块右侧设置面板指定的目录 > **设置 → 通用 → 默认输出目录** > **源文件所在目录**。只要设好一次全局默认目录，之后打开任何转换模块都会自动填好。
+1. **输出目录记忆 + 统一同源回退**：每个模块会记住你上次选择的输出目录（按模块独立保存）；没有记录时使用 **设置 → 通用 → 默认输出目录**；如果完全留空，则自动保存到 **源文件所在目录**——所有转换模块（图片、音频、视频、GIF、NCM、MPKG、归档解压、视频缩略图）行为一致，不再强制先手选目录。MPKG 提取完成后可在结果区一键「打开输出目录」。
 2. **绝不静默覆盖同名成果**：批量输出遇到同名文件会自动追加 `_1`、`_2` 序号；来自不同文件夹的同名图片（如两个 `1.png`）会预先分配不同的输出文件名，多线程并行转换也不会互相覆盖。原文件永远保持只读，不会被改写。
 3. **受控并行加速**：图片类批处理在 Rust 侧用多线程并行；音频、视频、GIF 的批量 FFmpeg 转换会读取 **设置 → 转换 → 并行数（1–4）** 同时运行多个 FFmpeg 进程。同时每个进程拥有独立的任务进度标识，互不干扰，进度条平滑显示总体完成百分比，完成自动弹出 Toast 提醒。
 4. **大列表不卡顿**：文件队列使用 `@tanstack/react-virtual` 虚拟滚动，上千个文件也能流畅滚动；支持勾选批量删除、一键清空。
@@ -340,10 +340,11 @@ export default defineModule({
 - 26 个模块注册与自动发现、命令面板、剪贴板历史、全局唤起、系统托盘
 - AI 助手流式对话与 `<open module>` 动作标签、回答一键写入文档/表格
 - 工作流节点编排、示例模板、本地自动保存
-- 输出目录记忆与默认输出目录、按张图片裁剪、受控并行 FFmpeg 转换与真实百分比进度
+- 输出目录记忆与统一同源回退、按张图片裁剪、受控并行 FFmpeg 转换与真实百分比进度
+- 首页分类筛选与子分类细分、全模块搜索标签、命令面板中英文/拼音/标签检索
 
 ### 规划中（优先级从高到低）
-- 输出管理增强：各模块记住上次输出目录、转换历史与「打开所在文件夹」快捷按钮
+- 输出管理增强：转换历史记录与各模块统一的「打开所在文件夹」快捷入口
 - 更多图片格式：HEIC 解码、WebP 有损编码、图片预览对比
 - MPKG 提取结果的视频预览与一键播放
 - FFmpeg 运行时自动检测、缺失时一键引导安装（含 Windows 内置随包 FFmpeg 可选包）
@@ -361,7 +362,8 @@ export default defineModule({
 ### Highlights
 - **Signature converters**: NCM decryption (NetEase Cloud Music `.ncm` → MP3/FLAC) and MPKG extraction (extract MP4 streams from Wallpaper Engine packages), plus batch image conversion/compression, GIF studio, video transcoding and audio extraction.
 - **Documents & Office**: PDF merge/split/compress/images, text-based PDF → Word/Excel, lightweight DOCX rich-text editor (export DOCX/HTML/PDF) and spreadsheet editor (multi-sheet, formulas, CSV/XLSX), ZIP/7z/TAR archives with Zip-Slip protection.
-- **Launcher & AI**: `Ctrl/Cmd+K` command palette with pinyin fuzzy search, clipboard history (`Ctrl/Cmd+Shift+V`), global summon, node-based workflows, and an AI assistant working with local Ollama or OpenAI-compatible APIs (`<open module="..."/>` tags drive modules without native tool-calling).
+- **Launcher & AI**: category filter chips and sub-categorised home grid (image / video / audio / document / archive), `Ctrl/Cmd+K` command palette with Chinese, English, pinyin and tag-keyword fuzzy search, clipboard history (`Ctrl/Cmd+Shift+V`), global summon, node-based workflows, and an AI assistant working with local Ollama or OpenAI-compatible APIs (`<open module="..."/>` tags drive modules without native tool-calling).
+- **Predictable output handling**: every module remembers its last picked output directory and falls back to the source file's directory when left empty; colliding batch outputs are auto-renamed instead of overwritten.
 - **Built-in music player**: local playback, lyrics (LRC/TTML/VTT), online search, cover-art theme tinting and visualizers.
 
 ### Download & FFmpeg

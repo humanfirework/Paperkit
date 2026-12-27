@@ -24,5 +24,6 @@ export default defineModule({
     'AVIF',
   ],
   description: '批量图片格式互转，支持按张裁剪、压缩、旋转、翻转、缩放与文字水印',
+  metadata: { tags: ['图片', '格式转换', '裁剪', '旋转', '翻转', '缩放', '水印', 'png', 'jpg', 'webp', 'bmp', 'ico', 'tiff', 'avif', 'image', 'convert'] },
   render: lazyModule(() => import('./ImageConverterPage')),
 });

@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { open } from '../../lib/dialog';
-import { useSettings } from '../../settings/useSettings';
 import { FolderOpen, Music, Play } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useConversion } from '../_shared/useConversion';
 import { useTauriFileDrop, basename } from '../_shared/useTauriFileDrop';
+import { resolveOutputDir, useOutputDir } from '../_shared/outputDir';
 import type { FileItem } from '../_shared/types';
 
 // src/modules/ncm-decryptor/NcmDecryptorPage.tsx
@@ -66,7 +66,7 @@ export default function NcmDecryptorPage() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<FileItem[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('mp3');
-  const [outputDir, setOutputDir] = useState<string>(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('ncm-decryptor');
   const [results, setResults] = useState<{ path: string; ok: boolean; error?: string }[]>([]);
 
   const { progress, isRunning, run } = useConversion();
@@ -120,7 +120,8 @@ export default function NcmDecryptorPage() {
   }, []);
 
   const onStart = useCallback(async () => {
-    if (files.length === 0 || !outputDir) return;
+    const targetDir = resolveOutputDir(outputDir, files);
+    if (files.length === 0 || !targetDir) return;
     setResults([]);
 
     const collected: { path: string; ok: boolean; error?: string }[] = [];
@@ -133,7 +134,7 @@ export default function NcmDecryptorPage() {
         method: 'convert.ncm',
         params: {
           ncm_path: file.path,
-          output_dir: outputDir,
+          output_dir: targetDir,
           output_format: outputFormat,
         },
       });
@@ -153,7 +154,7 @@ export default function NcmDecryptorPage() {
     setResults(collected.filter((r) => r.ok && r.path));
   }, [files, outputDir, outputFormat, run]);
 
-  const startDisabled = files.length === 0 || !outputDir || isRunning;
+  const startDisabled = files.length === 0 || isRunning;
   const successCount = useMemo(() => results.length, [results]);
 
   const settingsPanel = (
@@ -205,7 +206,7 @@ export default function NcmDecryptorPage() {
         >
           <FolderOpen size={14} color="var(--color-accent)" />
           <span className="truncate">
-            {outputDir || t('common.selectOutputDir')}
+            {outputDir || t('common.selectDirSameSource')}
           </span>
         </button>
       </div>

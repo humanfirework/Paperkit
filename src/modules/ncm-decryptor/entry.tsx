@@ -15,5 +15,6 @@ export default defineModule({
   icon: Music,
   formats: ['NCM', 'MP3', 'FLAC'],
   description: '解密 .ncm 加密音频，输出 MP3 / FLAC 并保留元数据与封面',
+  metadata: { tags: ['ncm', '网易云', '音乐', '解密', 'netease', 'mp3', 'flac', '音频', 'convert'] },
   render: lazyModule(() => import('./NcmDecryptorPage')),
 });

@@ -13,5 +13,6 @@ export default defineModule({
   icon: Captions,
   formats: ['SRT', 'ASS', 'VTT'],
   description: 'SRT / ASS / VTT 字幕格式互转',
+  metadata: { tags: ['字幕', 'srt', 'ass', 'vtt', 'subtitle', '字幕转换'] },
   render: () => <SubtitleConverterPage />,
 });

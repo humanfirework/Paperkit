@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { open, save } from '../../lib/dialog';
-import { useSettings } from '../../settings/useSettings';
 import { FolderOpen, FileDown } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useConversion } from '../_shared/useConversion';
 import { useTauriFileDrop, basename } from '../_shared/useTauriFileDrop';
+import { resolveOutputDir, useOutputDir } from '../_shared/outputDir';
 import { PasswordInput, ErrorCard, SegmentedControl } from '../../components/ui';
 import type { FileItem } from '../_shared/types';
 
@@ -56,7 +56,7 @@ export default function ArchivePage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [outputFile, setOutputFile] = useState('');
-  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('archive');
   const [passwordError, setPasswordError] = useState(false);
 
   const passwordInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +69,6 @@ export default function ArchivePage() {
     setPassword('');
     setConfirmPassword('');
     setOutputFile('');
-    setOutputDir('');
     setPasswordError(false);
   }, []);
 
@@ -168,11 +167,12 @@ export default function ArchivePage() {
       // Block compress when passwords don't match.
       if (passwordMismatch) return true;
     } else {
-      // extract: single archive + output dir
-      if (!outputDir || files.length !== 1) return true;
+      // extract: single archive; empty output dir falls back to the archive's
+      // own directory (resolveOutputDir in onStart).
+      if (files.length !== 1) return true;
     }
     return false;
-  }, [isRunning, files.length, mode, outputFile, outputDir, passwordMismatch]);
+  }, [isRunning, files.length, mode, outputFile, passwordMismatch]);
 
   const onStart = useCallback(async () => {
     if (startDisabled) return;
@@ -196,9 +196,10 @@ export default function ArchivePage() {
       }
     } else {
       const pwd = password || undefined;
+      const targetDir = resolveOutputDir(outputDir, files);
       const result = await run({
         method: 'archive.extract',
-        params: { path: paths[0], output_dir: outputDir, password: pwd },
+        params: { path: paths[0], output_dir: targetDir, password: pwd },
       });
       if (result && !result.ok && result.error && result.error.includes('PASSWORD_WRONG')) {
         setPasswordError(true);
@@ -318,7 +319,7 @@ export default function ArchivePage() {
             style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface-2)', color: 'var(--color-text)' }}
           >
             <FolderOpen size={14} color="var(--color-accent)" />
-            <span className="truncate">{outputDir || t('common.selectOutputDir')}</span>
+            <span className="truncate">{outputDir || t('common.selectDirSameSource')}</span>
           </button>
         </div>
       )}

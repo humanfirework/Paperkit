@@ -71,6 +71,18 @@ describe('useCommandPalette', () => {
     expect(matches.some((m) => m.group === 'module')).toBe(true);
   });
 
+  it('matches module tag keywords (e.g. "qrcode" → 二维码工具)', () => {
+    useCommandPalette.getState().setQuery('qrcode');
+    const ids = useCommandPalette.getState().matches.map((m) => m.id);
+    expect(ids.includes('module:qr-tools')).toBe(true);
+  });
+
+  it('matches format keywords (e.g. "sprite" → 视频缩略图)', () => {
+    useCommandPalette.getState().setQuery('sprite');
+    const ids = useCommandPalette.getState().matches.map((m) => m.id);
+    expect(ids.includes('module:video-thumbnailer')).toBe(true);
+  });
+
   it('setActiveIndex moves the highlighted row', () => {
     useCommandPalette.getState().open();
     useCommandPalette.getState().setActiveIndex(2);

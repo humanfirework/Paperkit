@@ -15,5 +15,6 @@ export default defineModule({
   icon: Minimize2,
   formats: ['JPG', 'PNG', 'WebP'],
   description: '批量图片压缩，支持质量、格式与压缩率对比',
+  metadata: { tags: ['图片', '压缩', '画质', '体积', 'jpg', 'png', 'webp', 'compress', 'image'] },
   render: lazyModule(() => import('./ImageCompressorPage')),
 });

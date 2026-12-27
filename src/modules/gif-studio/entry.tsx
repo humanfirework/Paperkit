@@ -18,5 +18,6 @@ export default defineModule({
   description: 'GIF 拆帧/合成/优化/反向/调速/裁剪/水印/转视频',
   icon: Film,
   formats: ['gif', 'png', 'jpg', 'jpeg', 'mp4', 'webm'],
+  metadata: { tags: ['gif', '动图', '拆帧', '合成', '优化', '倒放', '调速', '裁剪', '水印', '转视频', 'animation'] },
   render: lazyModule(() => import('./GifStudioPage')),
 });

@@ -14,5 +14,6 @@ export default defineModule({
   icon: Film,
   formats: ['GIF', 'WebP'],
   description: '将视频片段转为动画 GIF 或 WebP，支持起止时间、宽度与帧率',
+  metadata: { tags: ['视频', 'gif', '动图', 'webp', '转gif', 'video', 'animation'] },
   render: () => <VideoToGifPage />,
 });

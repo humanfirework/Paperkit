@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fuzzyMatch } from '../../src/command-palette/fuzzyMatch';
+import { fuzzyMatch, matchCommand } from '../../src/command-palette/fuzzyMatch';
 
 // test/unit/fuzzyMatch.test.ts
 // Pure-function tests for the subsequence fuzzy matcher. Covers case
@@ -50,5 +50,25 @@ describe('fuzzyMatch', () => {
     const boundary = fuzzyMatch('convert', 'convert image').score;
     const midword = fuzzyMatch('convert', 'reconvert').score;
     expect(boundary).toBeGreaterThan(midword);
+  });
+});
+
+describe('matchCommand keywords', () => {
+  it('matches tag keywords that are absent from label and hint', () => {
+    const r = matchCommand('qrcode', '二维码工具', '生成与解析二维码', ['qr', 'qrcode']);
+    expect(r.matched).toBe(true);
+    expect(r.score).toBeGreaterThan(0);
+  });
+
+  it('does not match when no keyword matches either', () => {
+    const r = matchCommand('qrcode', '二维码工具', '生成与解析二维码', ['qr']);
+    expect(r.matched).toBe(false);
+  });
+
+  it('scores a label match higher than a keyword-only match', () => {
+    const label = matchCommand('zip', 'zip 归档', '解压', ['zip']);
+    const keywordOnly = matchCommand('zip', '归档压缩', '解压文件', ['zip']);
+    expect(label.matched && keywordOnly.matched).toBe(true);
+    expect(label.score).toBeGreaterThan(keywordOnly.score);
   });
 });

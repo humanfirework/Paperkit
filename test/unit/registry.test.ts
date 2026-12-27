@@ -59,4 +59,11 @@ describe('REGISTRY', () => {
     const playerModules = getModulesByCategory('player' as ModuleCategory);
     expect(Array.isArray(playerModules)).toBe(true);
   });
+
+  it('every module declares non-empty search tags', () => {
+    for (const mod of getAllModules()) {
+      const tags = mod.metadata?.tags ?? [];
+      expect(tags.length, `module "${mod.id}" has no metadata.tags`).toBeGreaterThan(0);
+    }
+  });
 });

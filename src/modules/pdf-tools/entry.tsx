@@ -14,5 +14,6 @@ export default defineModule({
   icon: FileText,
   formats: ['PDF', 'JPG', 'PNG'],
   description: 'PDF 合并 / 提取页面 / 压缩 / 图片转 PDF',
+  metadata: { tags: ['pdf', '合并', '拆分', '提取页面', '压缩', '转图片', '转pdf', 'merge', 'split', 'compress'] },
   render: lazyModule(() => import('./PdfToolsPage')),
 });

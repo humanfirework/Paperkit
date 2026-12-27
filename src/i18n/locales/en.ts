@@ -220,6 +220,8 @@ const en = {
     subtitle: '{{modules}} tools · {{groups}} groups for images, video, audio and documents',
     recent: 'Recently used',
     searchHint: 'Search',
+    allCategories: 'All',
+    filterByCategory: 'Filter by category',
     exploreGraph: 'Module graph',
     exploreGraphHint: 'See how the modules relate to each other',
     browserPreview: 'Browser preview: file picking and local conversion require the desktop build (npm run tauri dev).',

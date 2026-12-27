@@ -20,6 +20,8 @@ export interface CommandMatch {
   label: string;
   /** Subtitle / path / hint shown right-aligned in muted grey. */
   hint?: string;
+  /** Extra search terms (module tags, file formats, keywords) for fuzzy match. */
+  keywords?: string[];
   icon?: LucideIcon;
   action: () => void | Promise<void>;
   /**

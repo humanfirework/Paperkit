@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { open } from '../../lib/dialog';
-import { useSettings } from '../../settings/useSettings';
+import { open, openPath } from '../../lib/dialog';
 import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
+import { dirOf, resolveOutputDir, useOutputDir } from '../_shared/outputDir';
 import { Eraser, FilePlus2, FolderOpen, Film } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -58,7 +58,7 @@ const INITIAL_PROGRESS: ProgressInfo = { current: 0, total: 0, status: 'idle' };
 export default function MpkgExtractorPage() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<FileItem[]>([]);
-  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('mpkg-extractor');
   const [outputs, setOutputs] = useState<string[]>([]);
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
@@ -150,7 +150,10 @@ export default function MpkgExtractorPage() {
 
   const handleStart = useCallback(async () => {
     if (files.length === 0 || isRunning) return;
-    if (!outputDir) {
+    // Empty picker = same directory as the first queued .mpkg (same rule
+    // as image/video/audio modules).
+    const targetDir = resolveOutputDir(outputDir, files);
+    if (!targetDir) {
       setProgress({
         current: 0,
         total: 0,
@@ -191,7 +194,7 @@ export default function MpkgExtractorPage() {
     try {
       const results = await invoke<MpkgResultEntry[]>('extract_mpkg', {
         inputs,
-        outputDir,
+        outputDir: targetDir,
       });
 
       // Map results back to file items by matching the input path.
@@ -274,7 +277,7 @@ export default function MpkgExtractorPage() {
             >
               <FolderOpen size={14} color="var(--color-text-muted)" />
               <span className="flex-1 truncate text-left">
-                {outputDir || t('common.selectDir')}
+                {outputDir || t('common.selectDirSameSource')}
               </span>
             </button>
           </div>
@@ -303,6 +306,21 @@ export default function MpkgExtractorPage() {
                   </li>
                 ))}
               </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  const dir = dirOf(outputs[0] ?? '');
+                  if (dir) void openPath(dir);
+                }}
+                className="mt-1 flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-1.5 text-[12px] transition-colors duration-150 hover:bg-[var(--color-surface-2)]"
+                style={{
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text-muted)',
+                }}
+              >
+                <FolderOpen size={13} />
+                {t('common.openOutputDir')}
+              </button>
             </div>
           )}
         </div>

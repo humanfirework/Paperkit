@@ -220,6 +220,8 @@ const zhCN = {
     subtitle: '{{modules}} 个工具 · {{groups}} 个分组，覆盖图片、视频、音频与文档处理',
     recent: '最近使用',
     searchHint: '搜索',
+    allCategories: '全部',
+    filterByCategory: '按分类筛选',
     exploreGraph: '模块图谱',
     exploreGraphHint: '可视化查看模块之间的关联',
     browserPreview: '浏览器预览：文件选择与本地转换需要在桌面版运行（npm run tauri dev）',

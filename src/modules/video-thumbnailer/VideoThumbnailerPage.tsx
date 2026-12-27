@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '../../lib/dialog';
-import { useSettings } from '../../settings/useSettings';
+import { resolveOutputDir, useOutputDir } from '../_shared/outputDir';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Film, FolderOpen, Play, UploadCloud } from 'lucide-react';
 import { Button, SegmentedControl, Slider, toast } from '../../components/ui';
@@ -42,7 +42,7 @@ const convertFileSrc = (path: string): string => {
 export default function VideoThumbnailerPage() {
   const { t } = useTranslation();
   const [inputPath, setInputPath] = useState('');
-  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
+  const [outputDir, setOutputDir] = useOutputDir('video-thumbnailer');
   const [count, setCount] = useState(10);
   const [mode, setMode] = useState<ThumbMode>('even');
   const [width, setWidth] = useState(320);
@@ -91,7 +91,9 @@ export default function VideoThumbnailerPage() {
       toast.error(t('modules.video-thumbnailer.inputRequired'));
       return;
     }
-    if (!outputDir) {
+    // Empty picker = same directory as the source video.
+    const targetDir = resolveOutputDir(outputDir, [inputPath]);
+    if (!targetDir) {
       toast.error(t('modules.video-thumbnailer.outputRequired'));
       return;
     }
@@ -102,7 +104,7 @@ export default function VideoThumbnailerPage() {
       const opts: ThumbOpts = { count, mode, width };
       const res = await invoke<ThumbResult>('generate_thumbnails', {
         input: inputPath,
-        outputDir,
+        outputDir: targetDir,
         opts,
       });
       setResult(res);
@@ -230,7 +232,7 @@ export default function VideoThumbnailerPage() {
               >
                 <FolderOpen size={14} color="var(--color-accent)" />
                 <span className="flex-1 truncate text-left">
-                  {outputDir || t('modules.video-thumbnailer.outputPlaceholder')}
+                  {outputDir || t('common.selectDirSameSource')}
                 </span>
               </button>
             </div>
@@ -239,7 +241,7 @@ export default function VideoThumbnailerPage() {
               variant="primary"
               size="md"
               loading={isRunning}
-              disabled={!inputPath || !outputDir}
+              disabled={!inputPath}
               onClick={handleStart}
               icon={<Play size={14} />}
             >

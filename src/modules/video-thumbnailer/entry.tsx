@@ -13,5 +13,6 @@ export default defineModule({
   icon: Image,
   formats: ['MP4', 'WebM', 'MKV', 'MOV'],
   description: '从视频生成 N 张缩略图或精灵图',
+  metadata: { tags: ['视频', '缩略图', '封面', '精灵图', '截图', 'thumbnail', 'sprite', 'poster', 'video'] },
   render: () => <VideoThumbnailerPage />,
 });

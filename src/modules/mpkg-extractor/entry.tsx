@@ -15,5 +15,6 @@ export default defineModule({
   icon: Package,
   formats: ['MPKG'],
   description: '从 Wallpaper Engine .mpkg 包中提取内嵌的 MP4 视频流',
+  metadata: { tags: ['mpkg', '壁纸', 'wallpaper engine', '动态壁纸', '提取', '视频', 'mp4', 'extract'] },
   render: lazyModule(() => import('./MpkgExtractorPage')),
 });

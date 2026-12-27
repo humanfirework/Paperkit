@@ -269,7 +269,9 @@ export default function Sidebar({
     const out: ConverterModule[] = [];
     for (const mod of allModules) {
       const label = t(`modules.${mod.id}.title`, mod.title);
-      const { matched } = matchCommand(q, label, mod.description);
+      const desc = t(`modules.${mod.id}.desc`, mod.description ?? '');
+      const keywords = [...(mod.metadata?.tags ?? []), ...mod.formats];
+      const { matched } = matchCommand(q, label, desc, keywords);
       if (matched) out.push(mod);
     }
     return out;
@@ -484,6 +486,19 @@ export default function Sidebar({
               if (items.length === 0) return null;
               const open = expandedGroupId === group.id;
               const label = t(group.labelKey, group.fallbackLabel);
+              // Split the group into its real categories (图片/视频/音频 inside
+              // 媒体, 文档/归档 inside 文档) and label them when there is more
+              // than one — otherwise 10 mixed rows read as an undifferentiated
+              // wall of tools.
+              const catGroups = group.categories
+                .map((cat) => ({
+                  cat,
+                  mods: (modulesByCategory[cat] ?? []).filter(
+                    (m) => m.id !== 'ai-assistant',
+                  ),
+                }))
+                .filter((c) => c.mods.length > 0);
+              const showSubLabels = catGroups.length > 1;
 
               if (collapsed) {
                 return (
@@ -527,18 +542,44 @@ export default function Sidebar({
                         style={{ overflow: 'hidden' }}
                       >
                         <div className="flex flex-col gap-0.5 pt-0.5">
-                          {items.map((mod) => (
-                            <ModuleRow
-                              key={mod.id}
-                              mod={mod}
-                              active={mod.id === activeModuleId}
-                              collapsed={false}
-                              onSelect={onSelectModule}
-                              onPin={togglePin}
-                              pinned={pinnedModules.includes(mod.id)}
-                              label={t(`modules.${mod.id}.title`, mod.title)}
-                            />
-                          ))}
+                          {showSubLabels
+                            ? catGroups.map(({ cat, mods }) => (
+                                <div key={cat} className="flex flex-col gap-0.5">
+                                  <div
+                                    className="mt-1.5 px-2 pb-0.5 text-[10px] font-semibold uppercase"
+                                    style={{
+                                      color: 'var(--color-text-subtle)',
+                                      letterSpacing: 'var(--tracking-caps)',
+                                    }}
+                                  >
+                                    {t(`nav.${cat}`, cat)}
+                                  </div>
+                                  {mods.map((mod) => (
+                                    <ModuleRow
+                                      key={mod.id}
+                                      mod={mod}
+                                      active={mod.id === activeModuleId}
+                                      collapsed={false}
+                                      onSelect={onSelectModule}
+                                      onPin={togglePin}
+                                      pinned={pinnedModules.includes(mod.id)}
+                                      label={t(`modules.${mod.id}.title`, mod.title)}
+                                    />
+                                  ))}
+                                </div>
+                              ))
+                            : items.map((mod) => (
+                                <ModuleRow
+                                  key={mod.id}
+                                  mod={mod}
+                                  active={mod.id === activeModuleId}
+                                  collapsed={false}
+                                  onSelect={onSelectModule}
+                                  onPin={togglePin}
+                                  pinned={pinnedModules.includes(mod.id)}
+                                  label={t(`modules.${mod.id}.title`, mod.title)}
+                                />
+                              ))}
                         </div>
                       </motion.div>
                     )}

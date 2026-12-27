@@ -15,5 +15,6 @@ export default defineModule({
   icon: Archive,
   formats: ['ZIP', '7z', 'TAR'],
   description: '压缩 / 解压归档，支持 ZIP (AES-256) / 7z / TAR，可设密码',
+  metadata: { tags: ['zip', '7z', 'tar', '解压', '解压缩', '压缩', '打包', 'unzip', 'extract', 'password'] },
   render: lazyModule(() => import('./ArchivePage')),
 });

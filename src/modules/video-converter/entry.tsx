@@ -14,5 +14,6 @@ export default defineModule({
   icon: Video,
   formats: ['MP4', 'WebM', 'MKV', 'MOV', 'AVI'],
   description: '视频批量转码，预设移动端/网页/微信，支持自定义分辨率、码率、帧率与剪辑',
+  metadata: { tags: ['视频', '转码', '压缩', 'mp4', 'webm', 'mkv', 'mov', 'avi', 'video', 'convert', 'ffmpeg'] },
   render: () => <VideoConverterPage />,
 });

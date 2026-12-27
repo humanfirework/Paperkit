@@ -15,5 +15,6 @@ export default defineModule({
   icon: QrCode,
   formats: ['PNG', 'JPG', 'SVG'],
   description: '生成与解析二维码（文本/URL，PNG/SVG）',
+  metadata: { tags: ['qr', '二维码', '扫码', '生成', '解析', 'qrcode'] },
   render: lazyModule(() => import('./QrToolsPage')),
 });

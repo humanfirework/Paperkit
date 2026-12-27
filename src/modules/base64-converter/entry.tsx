@@ -15,5 +15,6 @@ export default defineModule({
   icon: Binary,
   formats: ['PNG', 'JPG', 'GIF', 'WebP', 'SVG', 'BMP'],
   description: '图片转 Base64（data-url 或 raw）',
+  metadata: { tags: ['base64', '图片', '编码', '解码', 'dataurl', 'image', 'encode'] },
   render: lazyModule(() => import('./Base64ConverterPage')),
 });

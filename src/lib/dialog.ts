@@ -4,6 +4,7 @@ import {
   type OpenDialogOptions,
   type SaveDialogOptions,
 } from '@tauri-apps/plugin-dialog';
+import { open as shellOpen } from '@tauri-apps/plugin-shell';
 import i18n from '../i18n/config';
 import { toast } from '../components/ui/Toast';
 
@@ -56,5 +57,21 @@ export async function save(
   } catch (err) {
     notifyFailure(err);
     return null;
+  }
+}
+
+/**
+ * Reveal a file or directory in the OS file manager (Explorer / Finder /
+ * xdg-open) via the shell plugin's `open`. No-op outside Tauri.
+ */
+export async function openPath(target: string): Promise<boolean> {
+  if (!target) return false;
+  if (!isTauriRuntime()) return false;
+  try {
+    await shellOpen(target);
+    return true;
+  } catch (err) {
+    notifyFailure(err);
+    return false;
   }
 }
