@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Film, FolderOpen, Play, UploadCloud } from 'lucide-react';
 import { Button, SegmentedControl, Slider, toast } from '../../components/ui';
@@ -41,7 +42,7 @@ const convertFileSrc = (path: string): string => {
 export default function VideoThumbnailerPage() {
   const { t } = useTranslation();
   const [inputPath, setInputPath] = useState('');
-  const [outputDir, setOutputDir] = useState('');
+  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
   const [count, setCount] = useState(10);
   const [mode, setMode] = useState<ThumbMode>('even');
   const [width, setWidth] = useState(320);

@@ -130,6 +130,13 @@ fn invoke_ffmpeg(
     }
 }
 
+/// Update the ffmpeg executable used by every module (Settings → FFmpeg path).
+/// Pass an empty string / null to fall back to `ffmpeg` from the system PATH.
+#[tauri::command]
+fn set_ffmpeg_path(path: Option<String>) {
+    ffmpeg::set_ffmpeg_bin(path);
+}
+
 // ---------------------------------------------------------------------------
 // Converter commands (Task 0.8)
 //
@@ -824,6 +831,7 @@ pub fn run() {
             window_toggle_maximize,
             // FFmpeg bridge
             invoke_ffmpeg,
+            set_ffmpeg_path,
             // Converters (Task 0.8)
             convert_image,
             convert_ncm,

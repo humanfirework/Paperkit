@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import MiniPlayerBar from '../player/MiniPlayerBar';
 import { initAudioBridge } from '../player/audioElement';
 import { useAlbumThemeTint } from '../player/theme/useAlbumThemeTint';
@@ -8,6 +9,7 @@ import { SettingsModal, useSettings } from '../settings';
 import { ErrorBoundary, Toast } from '../components/ui';
 import { ClipboardHistoryPopup, useClipboardHistoryHotkey } from '../system';
 import { useDeepLinkRouting, useGlassEffectLevel } from './useGlobalBoot';
+import { isTauriRuntime } from '../lib/dialog';
 
 // The immersive player panel pulls in the visualizer stack (three.js), so it
 // is lazy-loaded — the shell itself should not pay ~1.2 MB for a panel that
@@ -75,6 +77,14 @@ export default function AppShell({ children }: AppShellProps) {
   useEffect(() => {
     void useSettings.getState().loadFromStore();
   }, []);
+
+  // Push the configured ffmpeg path to the Rust side so every module
+  // (audio/video conversion, GIF, thumbnails) actually honors the setting.
+  const ffmpegPath = useSettings((s) => s.ffmpegPath);
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void invoke('set_ffmpeg_path', { path: ffmpegPath }).catch(() => undefined);
+  }, [ffmpegPath]);
 
   // UI scale — the Appearance font-size slider (12–18) used to persist a
   // value that never reached the DOM. Scaling the shell root makes it real

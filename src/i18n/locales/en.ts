@@ -390,7 +390,7 @@ const en = {
     },
     'image-converter': {
       title: 'Image Converter',
-      desc: 'Convert between PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF/HEIC/JXL',
+      desc: 'Convert between PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF',
       pageDesc: 'Batch image format conversion with crop, compress, rotate, flip, scale and EXIF strip.',
       convert: 'Start Conversion',
       cropTitle: 'Crop image',

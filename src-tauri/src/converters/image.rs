@@ -1,4 +1,4 @@
-//! Image conversion (PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF/HEIC).
+//! Image conversion (PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF).
 //!
 //! Native Rust implementation backed by the `image` crate (with `avif` feature),
 //! `imageproc` + `ab_glyph` for watermark text rendering, and `rayon` for batch
@@ -35,7 +35,7 @@ const FONT_BYTES: &[u8] = include_bytes!("../../assets/fonts/watermark.ttf");
 /// Conversion options sent from the frontend.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ImageOptions {
-    /// Target format: "png" | "jpg" | "webp" | "bmp" | "gif" | "ico" | "tiff" | "avif" | "heic"
+    /// Target format: "png" | "jpg" | "webp" | "bmp" | "gif" | "ico" | "tiff" | "avif"
     pub format: String,
     /// 1-100, for lossy formats (jpg/webp/avif).
     pub quality: Option<u8>,

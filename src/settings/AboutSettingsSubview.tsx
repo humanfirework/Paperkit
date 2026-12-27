@@ -4,7 +4,7 @@ import { ExternalLink, Heart, RefreshCw } from 'lucide-react';
 // src/settings/AboutSettingsSubview.tsx
 // App identity + check-for-updates (mocked) + external links + credits.
 
-const APP_VERSION = 'v2.0.0';
+const APP_VERSION = 'v2.0.2';
 
 const LINKS: { label: string; url: string }[] = [
   { label: 'GitHub', url: 'https://github.com/' },

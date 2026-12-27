@@ -11,9 +11,7 @@ export type ImageFormat =
   | 'GIF'
   | 'ICO'
   | 'TIFF'
-  | 'AVIF'
-  | 'HEIC'
-  | 'JXL';
+  | 'AVIF';
 
 export const IMAGE_FORMATS: ImageFormat[] = [
   'PNG',
@@ -24,8 +22,6 @@ export const IMAGE_FORMATS: ImageFormat[] = [
   'ICO',
   'TIFF',
   'AVIF',
-  'HEIC',
-  'JXL',
 ];
 
 /** Formats that accept a quality slider (1-100). */

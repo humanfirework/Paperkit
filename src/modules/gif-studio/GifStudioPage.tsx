@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { open, save } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -235,7 +236,7 @@ export function GifStudioPage() {
   const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>('extract');
   const [inputs, setInputs] = useState<InputItem[]>([]);
-  const [outputDir, setOutputDir] = useState('');
+  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
   const [outputFile, setOutputFile] = useState('');
   const [options, setOptions] = useState<ModeOptions>(DEFAULT_OPTIONS);
   const [run, setRun] = useState<RunState>({ status: 'idle' });

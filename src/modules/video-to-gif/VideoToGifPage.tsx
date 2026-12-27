@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { Eraser, FilePlus2, FolderOpen } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -163,7 +164,10 @@ const inputStyle = {
 export default function VideoToGifPage() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<FileItem[]>([]);
-  const [options, setOptions] = useState<GifOptions>(DEFAULT_OPTIONS);
+  const [options, setOptions] = useState<GifOptions>(() => ({
+    ...DEFAULT_OPTIONS,
+    outputDir: useSettings.getState().defaultOutputDir,
+  }));
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
 

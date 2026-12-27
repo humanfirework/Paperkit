@@ -22,8 +22,6 @@ export default defineModule({
     'ICO',
     'TIFF',
     'AVIF',
-    'HEIC',
-    'JXL',
   ],
   description: '批量图片格式互转，支持裁剪、压缩、旋转、翻转、缩放与 EXIF 剥离',
   render: lazyModule(() => import('./ImageConverterPage')),

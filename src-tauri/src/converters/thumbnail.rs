@@ -109,7 +109,7 @@ pub fn generate_thumbnails(
 
 /// Run an `ffmpeg` command, returning an error on non-zero exit status.
 fn run_ffmpeg(args: &[&str]) -> anyhow::Result<()> {
-    let status = Command::new("ffmpeg").args(args).status()?;
+    let status = Command::new(crate::ffmpeg::ffmpeg_bin()).args(args).status()?;
     if !status.success() {
         anyhow::bail!("ffmpeg exited with status {}", status);
     }

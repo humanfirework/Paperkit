@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { FolderOpen, Music, Play } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useConversion } from '../_shared/useConversion';
@@ -65,7 +66,7 @@ export default function NcmDecryptorPage() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<FileItem[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('mp3');
-  const [outputDir, setOutputDir] = useState<string>('');
+  const [outputDir, setOutputDir] = useState<string>(() => useSettings.getState().defaultOutputDir);
   const [results, setResults] = useState<{ path: string; ok: boolean; error?: string }[]>([]);
 
   const { progress, isRunning, run } = useConversion();

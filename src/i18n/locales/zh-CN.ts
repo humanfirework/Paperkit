@@ -390,7 +390,7 @@ const zhCN = {
     },
     'image-converter': {
       title: '图片转换',
-      desc: 'PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF/HEIC/JXL 互转',
+      desc: 'PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF 互转',
       pageDesc: '批量图片格式互转，支持裁剪、压缩、旋转、翻转、缩放与 EXIF 剥离。',
       convert: '开始转换',
       cropTitle: '裁剪图片',

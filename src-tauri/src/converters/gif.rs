@@ -398,7 +398,7 @@ pub fn gif_to_video(input: &Path, output: &Path, format: &str) -> anyhow::Result
         other => anyhow::bail!("gif_to_video: unsupported format '{}'", other),
     };
 
-    let status = Command::new("ffmpeg")
+    let status = Command::new(crate::ffmpeg::ffmpeg_bin())
         .arg("-y")
         .arg("-hide_banner")
         .args(&args)
@@ -438,7 +438,7 @@ pub fn video_to_gif(input: &Path, output: &Path, fps: u32, width: u32) -> anyhow
     let filter_gen = format!(
         "fps={fps},scale={width}:-1:flags=lanczos,palettegen"
     );
-    let status1 = Command::new("ffmpeg")
+    let status1 = Command::new(crate::ffmpeg::ffmpeg_bin())
         .args(["-y", "-hide_banner", "-i", input_str, "-vf", &filter_gen, palette_str])
         .status()
         .map_err(|e| anyhow::anyhow!("video_to_gif: failed to spawn ffmpeg: {}", e))?;
@@ -453,7 +453,7 @@ pub fn video_to_gif(input: &Path, output: &Path, fps: u32, width: u32) -> anyhow
     let filter_use = format!(
         "fps={fps},scale={width}:-1:flags=lanczos[x];[x][1:v]paletteuse"
     );
-    let status2 = Command::new("ffmpeg")
+    let status2 = Command::new(crate::ffmpeg::ffmpeg_bin())
         .args([
             "-y",
             "-hide_banner",

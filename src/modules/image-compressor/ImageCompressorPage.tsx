@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eraser, FilePlus2, FolderOpen, Play } from 'lucide-react';
 import { Button, SegmentedControl, Slider, toast } from '../../components/ui';
@@ -63,7 +64,7 @@ export default function ImageCompressorPage() {
   const [files, setFiles] = useState<FileItem[]>([]);
   const [format, setFormat] = useState<CompressFormat>('JPG');
   const [quality, setQuality] = useState(80);
-  const [outputDir, setOutputDir] = useState('');
+  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
   const [results, setResults] = useState<CompressResultEntry[]>([]);
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);

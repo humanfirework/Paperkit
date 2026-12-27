@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { readFile } from '@tauri-apps/plugin-fs';
 import { FolderOpen, Image as ImageIcon } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
@@ -88,7 +89,7 @@ export default function AudioConverterPage() {
   const [fadeOutSec, setFadeOutSec] = useState(3);
   const [meta, setMeta] = useState<AudioMeta>({ title: '', artist: '', album: '' });
   const [coverPath, setCoverPath] = useState('');
-  const [outputDir, setOutputDir] = useState('');
+  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
 
   const [progress, setProgress] = useState<{
     current: number;

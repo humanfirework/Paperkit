@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { open, save } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { FolderOpen, FileDown } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useConversion } from '../_shared/useConversion';
@@ -55,7 +56,7 @@ export default function ArchivePage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [outputFile, setOutputFile] = useState('');
-  const [outputDir, setOutputDir] = useState('');
+  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
   const [passwordError, setPasswordError] = useState(false);
 
   const passwordInputRef = useRef<HTMLInputElement>(null);

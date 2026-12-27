@@ -10,9 +10,36 @@
 
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Command, Stdio};
+use std::sync::RwLock;
 use std::time::Instant;
 
+use once_cell::sync::Lazy;
 use crate::FFmpegResult;
+
+/// User-configured ffmpeg executable. The frontend pushes the value from
+/// Settings → FFmpeg path via the `set_ffmpeg_path` command; when unset/blank
+/// we fall back to `ffmpeg` resolved from the system PATH.
+static FFMPEG_BIN: Lazy<RwLock<Option<String>>> = Lazy::new(|| RwLock::new(None));
+
+/// Set (or clear, with `None`/blank) the ffmpeg executable path.
+pub fn set_ffmpeg_bin(path: Option<String>) {
+    let cleaned = path
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty());
+    if let Ok(mut guard) = FFMPEG_BIN.write() {
+        *guard = cleaned;
+    }
+}
+
+/// Resolve the ffmpeg executable to spawn. Shared by every module that
+/// invokes ffmpeg (audio/video conversion, GIF, thumbnails).
+pub fn ffmpeg_bin() -> String {
+    FFMPEG_BIN
+        .read()
+        .ok()
+        .and_then(|g| g.clone())
+        .unwrap_or_else(|| "ffmpeg".to_string())
+}
 
 /// Run `ffmpeg` with the given args, streaming progress via `on_progress`.
 ///
@@ -25,7 +52,7 @@ where
     F: FnMut(u64, u64, &str),
 {
     let started = Instant::now();
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = Command::new(ffmpeg_bin());
     // -y: overwrite output without prompting (non-interactive safe).
     // -hide_banner -nostats: reduce noise; we parse progress from stderr anyway.
     cmd.arg("-y").arg("-hide_banner").arg("-nostats");

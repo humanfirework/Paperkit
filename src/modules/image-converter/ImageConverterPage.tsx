@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { Eraser, FilePlus2 } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -19,7 +20,7 @@ import {
 // Wires the image converter together: file queue, settings panel, optional
 // crop dialog, and a batch `convert_image` Tauri command with progress.
 
-const IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|ico|tiff?|avif|heic|jxl)$/i;
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|ico|tiff?|avif)$/i;
 
 /** Matches `converters::image::ConvertResult` from the Rust backend. */
 interface ConvertResultEntry {
@@ -70,7 +71,10 @@ const INITIAL_PROGRESS: ProgressInfo = { current: 0, total: 0, status: 'idle' };
 export default function ImageConverterPage() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<FileItem[]>([]);
-  const [options, setOptions] = useState<ImageOptions>(DEFAULT_IMAGE_OPTIONS);
+  const [options, setOptions] = useState<ImageOptions>(() => ({
+    ...DEFAULT_IMAGE_OPTIONS,
+    outputDir: useSettings.getState().defaultOutputDir,
+  }));
   // Crop selections are stored for future use; the Rust image converter does
   // not yet expose a `crop_box` field (see types.ts), so the value is only
   // written, never read. Skip the unused state slot to satisfy noUnusedLocals.
@@ -183,8 +187,6 @@ export default function ImageConverterPage() {
               'tiff',
               'tif',
               'avif',
-              'heic',
-              'jxl',
             ],
           },
         ],
@@ -289,7 +291,7 @@ export default function ImageConverterPage() {
       <ConverterLayout
         title={t('modules.image-converter.title')}
         description={t('modules.image-converter.pageDesc')}
-        accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.ico,.tif,.tiff,.avif,.heic,.jxl"
+        accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.ico,.tif,.tiff,.avif"
         onFiles={handleFiles}
         files={files}
         onRemove={handleRemove}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
+import { useSettings } from '../../settings/useSettings';
 import { Eraser, FilePlus2, FolderOpen, Film } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -56,7 +57,7 @@ const INITIAL_PROGRESS: ProgressInfo = { current: 0, total: 0, status: 'idle' };
 export default function MpkgExtractorPage() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<FileItem[]>([]);
-  const [outputDir, setOutputDir] = useState('');
+  const [outputDir, setOutputDir] = useState(() => useSettings.getState().defaultOutputDir);
   const [outputs, setOutputs] = useState<string[]>([]);
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
