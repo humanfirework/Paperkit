@@ -1,0 +1,15 @@
+Place `icon.png` (1024x1024) in this folder before running `tauri build`,
+or run `bash build/generate-icons.sh` from the repo root to regenerate all
+required sizes from a single source PNG.
+
+Tauri 2 expects at minimum `icon.png` plus platform-specific files:
+  - icons/icon.png            (any platform, used as a fallback)
+  - icons/32x32.png
+  - icons/128x128.png
+  - icons/128x128@2x.png
+  - icons/icon.icns           (macOS)
+  - icons/icon.ico            (Windows)
+  - icons/Square*Logo.png     (Linux AppImage / deb store assets)
+
+`tauri icon <source.png>` (provided by @tauri-apps/cli) generates them all
+from one source. See build/generate-icons.sh.

@@ -1,0 +1,149 @@
+/* ===== Liquid Glass (Apple 2025 design language) =====
+ * Upgraded from classic glassmorphism to Liquid Glass per WWDC25 spec:
+ *   • Multi-layer backdrop: blur(40px) saturate(180%) baseline
+ *   • Edge light: brighter border to simulate glass-edge refraction
+ *   • Multi-layer shadows: ambient + contact + cast + inset glow
+ *   • Liquid sheen ::after pseudo-element with diagonal gradient overlay
+ *   • Album-art tint: --glass-tint variable injected by useAlbumThemeTint
+ *     so the whole glass UI subtly shifts hue with the playing track.
+ *
+ * Accessibility: when the user prefers reduced transparency (Win/macOS),
+ * the @media rule raises opacity and disables the sheen for legibility.
+ * The @supports fallback keeps a solid surface on browsers without
+ * backdrop-filter (older WebKitGTK).
+ */
+
+/* Three intensity tiers — pick by content layer:
+ *   .glass-subtle  — floating chips, badges, sub-surfaces
+ *   .glass         — primary surface (sidebar, command palette card, panels)
+ *   .glass-strong  — modal overlays, focused spotlight surfaces
+ */
+.glass,
+.glass-strong,
+.glass-subtle {
+  position: relative;
+  /* Edge light — brighter than classic glassmorphism to mimic refraction. */
+  border: 1px solid var(--glass-border);
+  /* Multi-layer shadows: ambient + contact + cast + inset top highlight. */
+  box-shadow:
+    0 1px 2px 0 rgba(0, 0, 0, 0.04),
+    0 4px 12px -2px rgba(0, 0, 0, 0.08),
+    0 16px 32px -8px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 0 var(--glass-edge-highlight);
+  /* Tinted background: --glass-tint is a low-opacity album color (defaults
+   * to transparent when no track is playing). Combined with the neutral
+   * --glass-bg to preserve legibility. */
+  background:
+    linear-gradient(180deg, var(--glass-tint, transparent), var(--glass-tint, transparent)),
+    var(--glass-bg);
+}
+
+.glass {
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+.glass-strong {
+  backdrop-filter: blur(40px) saturate(200%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+}
+
+.glass-subtle {
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+/* Liquid sheen — a soft diagonal gloss running across the surface. Only
+ * applied to .glass-strong (the modal/spotlight layer) to avoid noise on
+ * every sidebar/card. Uses mix-blend-mode: overlay so it lifts the
+ * background without darkening. */
+.glass-strong::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 45%,
+    rgba(255, 255, 255, 0.08) 55%,
+    rgba(255, 255, 255, 0.18) 100%
+  );
+  mix-blend-mode: overlay;
+  opacity: 0.9;
+}
+
+/* Dark themes flip the sheen darker (since overlay on dark surfaces tends
+ * toward white — we want a subtle brightening, not a glaring stripe). */
+[data-theme="dark"] .glass-strong::after,
+[data-theme="dark-oled"] .glass-strong::after {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(255, 255, 255, 0.10) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+
+/* ===== Reduced transparency (Windows "Make everything bigger" / macOS
+ *   "Reduce transparency" accessibility setting) =====
+ * When active, raise opacity for legibility and drop the sheen. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong,
+  .glass-subtle {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--color-surface);
+  }
+  .glass-strong::after {
+    display: none;
+  }
+}
+
+/* ===== JS-driven glass-level stamp (mirrors the @media query above) =====
+ * AppShell's useGlassEffectLevel() probes backdrop-filter support + the
+ * reduced-transparency preference and stamps `data-glass-level` on <html>.
+ * This selector covers the same fallback paths so JS-only detection (e.g.
+ * in environments where @media doesn't fire reliably) still degrades the
+ * glass surfaces to solid tints. Three levels:
+ *   • full     — backdrop-filter supported, transparency allowed (default)
+ *   • fallback — backdrop-filter missing → solid surfaces
+ *   • reduced  — user prefers reduced transparency → solid + no sheen
+ */
+html[data-glass-level="fallback"] .glass,
+html[data-glass-level="fallback"] .glass-strong,
+html[data-glass-level="fallback"] .glass-subtle {
+  background: var(--color-surface);
+}
+html[data-glass-level="fallback"] .glass-strong::after {
+  display: none;
+}
+html[data-glass-level="reduced"] .glass,
+html[data-glass-level="reduced"] .glass-strong,
+html[data-glass-level="reduced"] .glass-subtle {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--color-surface);
+}
+html[data-glass-level="reduced"] .glass-strong::after {
+  display: none;
+}
+
+/* ===== Fallback for browsers without backdrop-filter support =====
+ * Older WebKitGTK (Linux) doesn't support backdrop-filter in some
+ * versions — fall back to solid surfaces so the UI stays usable. */
+@supports not ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+  .glass,
+  .glass-strong,
+  .glass-subtle {
+    background: var(--color-surface);
+  }
+  .glass-strong::after {
+    display: none;
+  }
+}

@@ -1,0 +1,355 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { open } from '../../lib/dialog';
+import { Eraser, FilePlus2 } from 'lucide-react';
+import ConverterLayout from '../_shared/ConverterLayout';
+import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
+import SettingsPanel from './SettingsPanel';
+import CropDialog from './CropDialog';
+import {
+  DEFAULT_IMAGE_OPTIONS,
+  toImageOptions,
+  type CropBox,
+  type ImageOptions,
+} from './types';
+
+// src/modules/image-converter/ImageConverterPage.tsx
+// Wires the image converter together: file queue, settings panel, optional
+// crop dialog, and a batch `convert_image` Tauri command with progress.
+
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|ico|tiff?|avif|heic|jxl)$/i;
+
+/** Matches `converters::image::ConvertResult` from the Rust backend. */
+interface ConvertResultEntry {
+  input: string;
+  output: string;
+  input_size: number;
+  output_size: number;
+}
+
+interface ConvertProgress {
+  current?: number;
+  total?: number;
+  message?: string;
+}
+
+const errMessage = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
+
+const basename = (p: string): string => p.split(/[\\/]/).pop() ?? p;
+
+const dirOf = (p: string): string => p.replace(/[/\\][^/\\]+$/, '');
+
+const uid = (): string => Math.random().toString(36).slice(2, 9);
+
+const makeItemFromFile = (file: File): FileItem => {
+  const path = (file as unknown as { path?: string }).path ?? '';
+  const isImage = IMAGE_EXT_RE.test(file.name);
+  return {
+    id: `${file.name}-${file.size}-${uid()}`,
+    name: file.name,
+    path,
+    size: file.size,
+    status: 'pending',
+    thumbnail: isImage ? URL.createObjectURL(file) : undefined,
+  };
+};
+
+const makeItemFromPath = (path: string): FileItem => ({
+  id: `${path}-${uid()}`,
+  name: basename(path),
+  path,
+  size: 0,
+  status: 'pending',
+});
+
+const INITIAL_PROGRESS: ProgressInfo = { current: 0, total: 0, status: 'idle' };
+
+export default function ImageConverterPage() {
+  const { t } = useTranslation();
+  const [files, setFiles] = useState<FileItem[]>([]);
+  const [options, setOptions] = useState<ImageOptions>(DEFAULT_IMAGE_OPTIONS);
+  // Crop selections are stored for future use; the Rust image converter does
+  // not yet expose a `crop_box` field (see types.ts), so the value is only
+  // written, never read. Skip the unused state slot to satisfy noUnusedLocals.
+  const [, setCropBoxes] = useState<Record<string, CropBox>>({});
+  const [cropTarget, setCropTarget] = useState<string | null>(null);
+  const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
+  const [isRunning, setIsRunning] = useState(false);
+
+  // Listen for convert progress events (per-file current/total/message).
+  useEffect(() => {
+    let cancelled = false;
+    let un: UnlistenFn | null = null;
+    listen<ConvertProgress>('convert://progress', (e) => {
+      if (cancelled) return;
+      setProgress((p) => ({
+        ...p,
+        current: e.payload.current ?? p.current,
+        total: e.payload.total ?? p.total,
+        message: e.payload.message ?? p.message,
+        status: 'running',
+      }));
+    })
+      .then((fn) => {
+        un = fn;
+        if (cancelled) fn();
+      })
+      .catch(() => {
+        // Outside Tauri (browser dev) — silent.
+      });
+    return () => {
+      cancelled = true;
+      un?.();
+    };
+  }, []);
+
+  const setFileStatus = useCallback(
+    (id: string, status: FileStatus, error?: string) => {
+      setFiles((prev) =>
+        prev.map((f) => (f.id === id ? { ...f, status, error } : f)),
+      );
+    },
+    [],
+  );
+
+  const handleFiles = useCallback((incoming: File[]) => {
+    const items = incoming.map(makeItemFromFile);
+    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+  }, []);
+
+  const handleRemove = useCallback((id: string) => {
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+    setCropBoxes((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
+  const handleRemoveMany = useCallback((ids: string[]) => {
+    const idSet = new Set(ids);
+    setFiles((prev) => prev.filter((f) => !idSet.has(f.id)));
+    setCropBoxes((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const id of ids) {
+        if (id in next) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const handleReorder = useCallback((from: number, to: number) => {
+    setFiles((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  }, []);
+
+  const handleClear = useCallback(() => {
+    setFiles([]);
+    setCropBoxes({});
+    setProgress(INITIAL_PROGRESS);
+  }, []);
+
+  const handleProgressReset = useCallback(() => {
+    setProgress(INITIAL_PROGRESS);
+  }, []);
+
+  const pickFiles = useCallback(async () => {
+    try {
+      const result = await open({
+        multiple: true,
+        filters: [
+          {
+            name: t('fileFilters.image'),
+            extensions: [
+              'png',
+              'jpg',
+              'jpeg',
+              'webp',
+              'bmp',
+              'gif',
+              'ico',
+              'tiff',
+              'tif',
+              'avif',
+              'heic',
+              'jxl',
+            ],
+          },
+        ],
+      });
+      if (!result) return;
+      const paths = Array.isArray(result) ? result : [result];
+      const items = paths.map(makeItemFromPath);
+      if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+    } catch {
+      // dialog plugin unavailable in browser dev — ignore.
+    }
+  }, [t]);
+
+  const openCrop = useCallback(() => {
+    const first = files[0];
+    if (!first || !first.path) return;
+    setCropTarget(first.id);
+  }, [files]);
+
+  const handleStart = useCallback(async () => {
+    if (files.length === 0 || isRunning) return;
+    setIsRunning(true);
+    setProgress({
+      current: 0,
+      total: files.length,
+      fileName: files[0]?.name,
+      message: t('common.preparing'),
+      status: 'running',
+    });
+
+    // Mark files without a path as errored up-front; collect the rest.
+    const validFiles: FileItem[] = [];
+    for (const f of files) {
+      if (!f.path) {
+        setFileStatus(f.id, 'error', t('common.missingPath'));
+      } else {
+        validFiles.push(f);
+        setFileStatus(f.id, 'processing');
+      }
+    }
+
+    if (validFiles.length === 0) {
+      setProgress((p) => ({ ...p, status: 'error', message: t('common.noValidFiles') }));
+      setIsRunning(false);
+      return;
+    }
+
+    const inputs = validFiles.map((f) => f.path);
+    const outDir = options.outputDir || dirOf(validFiles[0].path);
+    const opts = toImageOptions(options);
+
+    try {
+      const results = await invoke<ConvertResultEntry[]>('convert_image', {
+        inputs,
+        outputDir: outDir,
+        opts,
+      });
+
+      // Map results back to file items by matching the input path.
+      const outputByInput = new Map(results.map((r) => [r.input, r.output]));
+      let succeeded = 0;
+      for (const f of validFiles) {
+        if (outputByInput.has(f.path)) {
+          succeeded += 1;
+          setFileStatus(f.id, 'done');
+        } else {
+          setFileStatus(f.id, 'error', t('common.convertFailedSkipped'));
+        }
+      }
+
+      setProgress((p) => ({
+        ...p,
+        current: files.length,
+        total: files.length,
+        message:
+          succeeded === validFiles.length
+            ? t('common.doneRatio', { succeeded, total: validFiles.length })
+            : t('common.partialRatio', { succeeded, total: validFiles.length }),
+        status: succeeded === validFiles.length ? 'done' : 'error',
+      }));
+    } catch (err) {
+      const msg = errMessage(err);
+      for (const f of validFiles) setFileStatus(f.id, 'error', msg);
+      setProgress((p) => ({
+        ...p,
+        current: files.length,
+        total: files.length,
+        message: msg,
+        status: 'error',
+      }));
+    } finally {
+      setIsRunning(false);
+    }
+  }, [files, isRunning, options, setFileStatus, t]);
+
+  const cropTargetFile = cropTarget
+    ? files.find((f) => f.id === cropTarget) ?? null
+    : null;
+
+  return (
+    <>
+      <ConverterLayout
+        title={t('modules.image-converter.title')}
+        description={t('modules.image-converter.pageDesc')}
+        accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.ico,.tif,.tiff,.avif,.heic,.jxl"
+        onFiles={handleFiles}
+        files={files}
+        onRemove={handleRemove}
+        onReorder={handleReorder}
+        onRemoveMany={handleRemoveMany}
+        onClearAll={handleClear}
+        onStart={handleStart}
+        onStartDisabled={files.length === 0 || isRunning}
+        progress={progress}
+        onProgressReset={handleProgressReset}
+        settingsPanel={
+          <SettingsPanel
+            value={options}
+            onChange={setOptions}
+            fileCount={files.length}
+            onOpenCrop={openCrop}
+          />
+        }
+        pickerSlot={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={pickFiles}
+              disabled={isRunning}
+              className="flex items-center gap-1.5 rounded-[var(--radius-md)] border px-3 py-1.5 text-[12px] transition-colors duration-150 disabled:opacity-50"
+              style={{
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-muted)',
+              }}
+            >
+              <FilePlus2 size={14} />
+              {t('common.selectFiles')}
+            </button>
+            <button
+              type="button"
+              onClick={handleClear}
+              disabled={files.length === 0 || isRunning}
+              className="flex items-center gap-1.5 rounded-[var(--radius-md)] border px-3 py-1.5 text-[12px] transition-colors duration-150 disabled:opacity-50"
+              style={{
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-muted)',
+              }}
+            >
+              <Eraser size={14} />
+              {t('common.clear')}
+            </button>
+          </div>
+        }
+      />
+
+      {cropTargetFile && (
+        <CropDialog
+          path={cropTargetFile.path}
+          onCancel={() => setCropTarget(null)}
+          onConfirm={(box) => {
+            setCropBoxes((prev) => ({ ...prev, [cropTargetFile.id]: box }));
+            setCropTarget(null);
+          }}
+        />
+      )}
+    </>
+  );
+}

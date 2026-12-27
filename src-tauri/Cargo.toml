@@ -1,0 +1,99 @@
+[package]
+name = "paperkit"
+version = "2.0.0"
+description = "Paperkit - a local-first toolbox for files, media and documents"
+authors = ["Paperkit"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "paperkit_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-store = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-autostart = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+log = "0.4"
+
+# Image processing
+# NOTE: `avif-native` removed — it requires libdav1d + nasm on Linux, which
+# complicates CI and end-user builds. We keep `avif` (rav1e software decoder)
+# so AVIF support stays available, just slower. Re-enable `avif-native` only
+# if a user opts into a "fast AVIF" build flag.
+image = { version = "0.25", features = ["avif", "png", "jpeg", "webp", "bmp", "gif", "ico", "tiff"] }
+imageproc = "0.24"
+ab_glyph = "0.2"
+
+# Crypto (NCM decrypt)
+aes = "0.8"
+cbc = "0.1"
+ecb = "0.1"
+cipher = { version = "0.4", features = ["block-padding", "alloc"] }
+
+# Archives
+zip = { version = "2", default-features = false, features = ["aes-crypto", "deflate", "bzip2", "time"] }
+sevenz-rust = { version = "0.6", features = ["aes256"] }
+tar = "0.4"
+flate2 = "1"
+
+# Audio metadata
+lofty = "0.21"
+
+# PDF
+lopdf = "0.34"
+printpdf = "0.7"
+# pdfium-render = "0.8"  # requires pdfium binary; commented out, will use pdfium-render optionally
+
+# GIF
+gif = "0.13"
+
+# QR code
+qrcode = "0.14"
+rqrr = "0.7"
+# image-enum = "0.1"  # does not exist on crates.io (verified via API); commented out, revisit in Task 5.1
+
+# Image compression
+imagequant = "4"
+# mozjpeg-sys = "3"  # requires nasm; commented out, use image crate JPEG encoder instead
+
+# Subtitle
+subparse = "0.7"
+
+# Color palette
+palette = "0.7"
+
+# Parallelism + utils
+rayon = "1.10"
+base64 = "0.22"
+anyhow = "1"
+thiserror = "1"
+walkdir = "2"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+# File search (respects .gitignore, multithreaded — ripgrep/fd kernel)
+ignore = "0.4"
+
+# Netease Cloud Music API proxy (Task 0.2)
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+once_cell = "1"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

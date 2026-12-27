@@ -1,0 +1,216 @@
+/* ===== Nexus design tokens =====
+ * Light + dark + OLED themes driven by [data-theme] on <html>.
+ *
+ * Direction: warm neutral greys + a single restrained blue accent.
+ * No neon, no gradients, no coloured glows — hierarchy comes from surface
+ * layering, hairline borders and spacing.
+ *
+ * Accent is a SINGLE variable. Hover / active / soft are derived with
+ * color-mix(), so switching the accent at runtime keeps every state in sync
+ * (previously only `--color-accent` was updated and the soft wash stayed
+ * indigo).
+ */
+
+:root {
+  /* === Accent === */
+  --color-accent: #3b6fe0;
+  --color-accent-hover: color-mix(in oklab, var(--color-accent) 88%, #000);
+  --color-accent-active: color-mix(in oklab, var(--color-accent) 76%, #000);
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --color-accent-contrast: #ffffff;
+
+  /* === 4pt / 8pt spacing grid === */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+
+  /* === Radius === */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* === Motion === */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* Framer Motion spring presets encoded as `stiffness, damping, mass`. */
+  --spring-snappy: 420, 34, 0.7;
+  --spring-page: 260, 30, 0.9;
+  --spring-palette: 380, 32, 0.7;
+  --spring-stagger: 140, 20, 0.6;
+
+  /* === Status colors (desaturated to match the neutrals) === */
+  --color-success: #2f8f5f;
+  --color-success-soft: rgba(47, 143, 95, 0.12);
+  --color-error: #c4534b;
+  --color-error-soft: rgba(196, 83, 75, 0.12);
+  --color-warning: #b07c3e;
+  --color-warning-soft: rgba(176, 124, 62, 0.12);
+  --color-info: var(--color-accent);
+  --color-info-soft: var(--color-accent-soft);
+
+  /* === Group colors (4 visual groups — the only hues used in the UI) === */
+  --group-launcher-fg: #4a7bd8;
+  --group-launcher-soft: rgba(74, 123, 216, 0.1);
+  --group-media-fg: #3e8e7e;
+  --group-media-soft: rgba(62, 142, 126, 0.1);
+  --group-documents-fg: #b07c3e;
+  --group-documents-soft: rgba(176, 124, 62, 0.1);
+  --group-tools-fg: #64707e;
+  --group-tools-soft: rgba(100, 112, 126, 0.1);
+  --group-ai-fg: #7a6bc4;
+  --group-ai-soft: rgba(122, 107, 196, 0.1);
+
+  /* === Category colors (8 hues, consumed by the 3D graph only) === */
+  --cat-launcher-fg: #4a7bd8;
+  --cat-launcher-soft: rgba(74, 123, 216, 0.12);
+  --cat-image-fg: #3e8e7e;
+  --cat-image-soft: rgba(62, 142, 126, 0.12);
+  --cat-video-fg: #7a6bc4;
+  --cat-video-soft: rgba(122, 107, 196, 0.12);
+  --cat-audio-fg: #4f9aa6;
+  --cat-audio-soft: rgba(79, 154, 166, 0.12);
+  --cat-document-fg: #b07c3e;
+  --cat-document-soft: rgba(176, 124, 62, 0.12);
+  --cat-archive-fg: #b06a6a;
+  --cat-archive-soft: rgba(176, 106, 106, 0.12);
+  --cat-player-fg: #5e6bc0;
+  --cat-player-soft: rgba(94, 107, 192, 0.12);
+  --cat-utility-fg: #8a715c;
+  --cat-utility-soft: rgba(138, 113, 92, 0.12);
+
+  color-scheme: light dark;
+}
+
+/* === LIGHT THEME — warm paper neutrals === */
+[data-theme="light"] {
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #f1f1ee;
+  --color-surface-2: #efefeb;
+  --color-surface-3: #e7e7e2;
+
+  --color-hover: rgba(17, 17, 15, 0.045);
+  --color-active: rgba(17, 17, 15, 0.075);
+
+  --color-border: #e5e5df;
+  --color-border-strong: #d2d2cb;
+  --color-border-subtle: #eeeee9;
+
+  --color-text: #1a1a17;
+  --color-text-muted: #63635c;
+  --color-text-subtle: #8e8e86;
+  --color-text-inverse: #ffffff;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 2px 8px -2px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 32px -12px rgba(0, 0, 0, 0.18);
+  --shadow-xl: 0 24px 64px -24px rgba(0, 0, 0, 0.26);
+  --shadow-card-hover: var(--shadow-md);
+
+  --glass-bg: rgba(247, 247, 245, 0.78);
+  --glass-border: rgba(17, 17, 15, 0.06);
+  --glass-edge-highlight: rgba(255, 255, 255, 0.6);
+  --glass-tint: transparent;
+  --glass-tint-strong: transparent;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.16);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.28);
+  --scrollbar-track: transparent;
+
+  color-scheme: light;
+}
+
+/* === DARK THEME — warm charcoal === */
+[data-theme="dark"] {
+  --color-bg: #141413;
+  --color-surface: #1b1b19;
+  --color-surface-raised: #232320;
+  --color-surface-sunken: #0e0e0d;
+  --color-surface-2: #242422;
+  --color-surface-3: #2e2e2b;
+
+  --color-hover: rgba(255, 255, 255, 0.05);
+  --color-active: rgba(255, 255, 255, 0.08);
+
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 16%, transparent);
+
+  --color-border: #2a2a27;
+  --color-border-strong: #3d3d38;
+  --color-border-subtle: #222220;
+
+  --color-text: #f2f2ed;
+  --color-text-muted: #a5a59d;
+  --color-text-subtle: #74746c;
+  --color-text-inverse: #141413;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 24px 64px -24px rgba(0, 0, 0, 0.6);
+  --shadow-card-hover: var(--shadow-md);
+
+  --glass-bg: rgba(20, 20, 19, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-edge-highlight: rgba(255, 255, 255, 0.07);
+  --glass-tint: transparent;
+  --glass-tint-strong: transparent;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.26);
+  --scrollbar-track: transparent;
+
+  color-scheme: dark;
+}
+
+/* === DARK OLED THEME — true black === */
+[data-theme="dark-oled"] {
+  --color-bg: #000000;
+  --color-surface: #0a0a09;
+  --color-surface-raised: #141413;
+  --color-surface-sunken: #000000;
+  --color-surface-2: #141413;
+  --color-surface-3: #1d1d1b;
+
+  --color-hover: rgba(255, 255, 255, 0.06);
+  --color-active: rgba(255, 255, 255, 0.1);
+
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 18%, transparent);
+
+  --color-border: #232320;
+  --color-border-strong: #34342f;
+  --color-border-subtle: #171715;
+
+  --color-text: #f2f2ed;
+  --color-text-muted: #a5a59d;
+  --color-text-subtle: #74746c;
+  --color-text-inverse: #000000;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 2px 8px -2px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  --shadow-xl: 0 24px 64px -24px rgba(0, 0, 0, 0.72);
+  --shadow-card-hover: var(--shadow-md);
+
+  --glass-bg: rgba(0, 0, 0, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.05);
+  --glass-edge-highlight: rgba(255, 255, 255, 0.06);
+  --glass-tint: transparent;
+  --glass-tint-strong: transparent;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+  --scrollbar-track: transparent;
+
+  color-scheme: dark;
+}
