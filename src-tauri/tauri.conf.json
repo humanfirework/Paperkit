@@ -41,7 +41,7 @@
     "windows": {
       "nsis": {
         "installMode": "perMachine",
-        "languages": ["en-US", "zh-CN"]
+        "languages": ["English", "SimpChinese"]
       },
       "wix": {
         "language": ["en-US", "zh-CN"]
