@@ -102,7 +102,7 @@ export default function AppShell({ children }: AppShellProps) {
       }}
     >
       {/* ===== Main content (MainLayout renders the unified TopBar here) ===== */}
-      <ErrorBoundary label="Nexus Shell">
+      <ErrorBoundary label="Paperkit Shell">
         <div className="relative flex min-h-0 flex-1 flex-col">
           {children}
         </div>

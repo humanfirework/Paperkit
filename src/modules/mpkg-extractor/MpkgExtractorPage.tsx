@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
 import { useSettings } from '../../settings/useSettings';
+import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
 import { Eraser, FilePlus2, FolderOpen, Film } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -96,6 +97,15 @@ export default function MpkgExtractorPage() {
     },
     [],
   );
+
+  const addPaths = useCallback((paths: string[]) => {
+    const items = paths
+      .filter((p) => /\.mpkg$/i.test(p))
+      .map(makeItemFromPath);
+    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+  }, []);
+
+  useTauriFileDrop({ onPaths: addPaths });
 
   const handleFiles = useCallback((incoming: File[]) => {
     const items = incoming

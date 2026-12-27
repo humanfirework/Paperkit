@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   AlertCircle,
   CheckCircle2,
+  CircleDashed,
   GripVertical,
   Loader2,
   Trash2,
@@ -39,7 +40,7 @@ const ROW_HEIGHT = 56;
 const SWIPE_THRESHOLD = -80;
 
 const STATUS_ICON = {
-  pending: <Loader2 size={14} className="animate-spin" />,
+  pending: <CircleDashed size={14} style={{ color: 'var(--color-text-subtle)' }} />,
   processing: <Loader2 size={14} className="animate-spin" />,
   done: <CheckCircle2 size={14} color="var(--color-success)" />,
   error: <AlertCircle size={14} color="var(--color-error)" />,

@@ -48,6 +48,18 @@ pub struct ImageOptions {
     /// `convert_image`), so this flag is effectively always-on.
     pub strip_exif: Option<bool>,
     pub watermark: Option<WatermarkOpts>,
+    /// Optional crop applied BEFORE resize, in source-image pixel coordinates.
+    /// Per-file callers pass it for a single input so other files aren't cropped.
+    #[serde(default)]
+    pub crop: Option<CropOpts>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CropOpts {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -105,6 +117,26 @@ pub fn convert_image(
     // --- Decode --------------------------------------------------------------
     let mut img = image::open(input)
         .map_err(|e| anyhow::anyhow!("failed to decode {}: {}", input.display(), e))?;
+
+    // --- Crop (source-pixel space, before resize/rotate) ---------------------
+    if let Some(c) = &opts.crop {
+        if c.width == 0 || c.height == 0 {
+            anyhow::bail!("crop width/height must be greater than 0");
+        }
+        let (iw, ih) = img.dimensions();
+        if c.x >= iw || c.y >= ih {
+            anyhow::bail!(
+                "crop origin ({}, {}) outside image bounds {}x{}",
+                c.x,
+                c.y,
+                iw,
+                ih
+            );
+        }
+        let cw = c.width.min(iw - c.x);
+        let ch = c.height.min(ih - c.y);
+        img = img.crop_imm(c.x, c.y, cw, ch);
+    }
 
     // --- Resize --------------------------------------------------------------
     if let Some(r) = &opts.resize {
@@ -190,14 +222,24 @@ pub fn convert_batch(
     }
 
     let total = inputs.len();
+    // Pre-allocate unique output names serially to eliminate TOCTOU collisions
+    // when inputs from different folders share the same file stem.
+    let mut used = std::collections::HashSet::new();
+    let planned: Vec<PathBuf> = inputs
+        .iter()
+        .map(|input| {
+            output_dir.join(make_output_name(input, output_dir, &opts.format, &mut used))
+        })
+        .collect();
+
     // Parallel map: each input → result. `on_progress` is invoked inside the
     // worker closure; it must be `Send + Sync` (enforced by the signature).
     let results: Vec<anyhow::Result<ConvertResult>> = inputs
         .par_iter()
+        .zip(planned.par_iter())
         .enumerate()
-        .map(|(i, input)| {
-            let output = output_dir.join(make_output_name(input, output_dir, &opts.format));
-            let result = convert_image(input, &output, opts);
+        .map(|(i, (input, output))| {
+            let result = convert_image(input, output, opts);
             on_progress(i + 1, total, &input.to_string_lossy());
             result
         })
@@ -428,14 +470,14 @@ fn compute_position(
     }
 }
 
-/// Build a non-conflicting output filename within `output_dir`. If
-/// `stem.format` already exists, appends `_1`, `_2`, ... until a free name
-/// is found.
-///
-/// Note: in parallel batch runs there is an inherent TOCTOU race between the
-/// `exists()` check and the subsequent write; the last writer wins. Acceptable
-/// for the conversion use case (inputs rarely share stems).
-fn make_output_name(input: &Path, output_dir: &Path, format: &str) -> String {
+/// Build a unique output filename within `output_dir`, also avoiding names
+/// already reserved earlier in the same batch (`used`).
+fn make_output_name(
+    input: &Path,
+    output_dir: &Path,
+    format: &str,
+    used: &mut std::collections::HashSet<String>,
+) -> String {
     let stem = input
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -443,10 +485,11 @@ fn make_output_name(input: &Path, output_dir: &Path, format: &str) -> String {
 
     let mut name = format!("{}.{}", stem, format);
     let mut i = 1;
-    while output_dir.join(&name).exists() {
+    while used.contains(&name.to_lowercase()) || output_dir.join(&name).exists() {
         name = format!("{}_{}.{}", stem, i, format);
         i += 1;
     }
+    used.insert(name.to_lowercase());
     name
 }
 
@@ -536,6 +579,7 @@ mod tests {
             flip_v: None,
             strip_exif: Some(true),
             watermark: None,
+            crop: None,
         }
     }
 
@@ -552,6 +596,46 @@ mod tests {
         let res = convert_image(&src, &dst, &opts).expect("convert ok");
         assert!(dst.exists(), "output file should exist");
         assert!(res.output_size > 0);
+        let _ = std::fs::remove_file(&src);
+        let _ = std::fs::remove_file(&dst);
+    }
+
+    /// Parallel batch converts same-stem files from two folders into distinct outputs.
+    #[test]
+    fn batch_same_stem_inputs_do_not_collide() {
+        let root = std::env::temp_dir().join(format!("pk-image-batch-{}", uuid::Uuid::new_v4()));
+        let d1 = root.join("one");
+        let d2 = root.join("two");
+        let out = root.join("out");
+        std::fs::create_dir_all(&d1).unwrap();
+        std::fs::create_dir_all(&d2).unwrap();
+        let p1 = d1.join("same.png");
+        let p2 = d2.join("same.png");
+        make_test_img(16, 16).save_with_format(&p1, ImageFormat::Png).unwrap();
+        make_test_img(16, 16).save_with_format(&p2, ImageFormat::Png).unwrap();
+
+        let results = convert_batch(&[p1, p2], &out, &png_opts("webp"), |_, _, _| {}).unwrap();
+        assert_eq!(results.len(), 2);
+        assert_ne!(results[0].output, results[1].output);
+        assert!(std::path::Path::new(&results[0].output).exists());
+        assert!(std::path::Path::new(&results[1].output).exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Crop box in source pixels is applied and out-of-bounds origin is rejected.
+    #[test]
+    fn crop_applies_source_rect_and_rejects_out_of_bounds() {
+        let src = tmp_path("pk_test_crop_src.png");
+        let dst = tmp_path("pk_test_crop_out.png");
+        make_test_img(100, 50).save_with_format(&src, ImageFormat::Png).unwrap();
+
+        let mut opts = png_opts("png");
+        opts.crop = Some(CropOpts { x: 10, y: 5, width: 30, height: 20 });
+        convert_image(&src, &dst, &opts).expect("crop convert ok");
+        assert_eq!(image::open(&dst).unwrap().dimensions(), (30, 20));
+
+        opts.crop = Some(CropOpts { x: 150, y: 0, width: 10, height: 10 });
+        assert!(convert_image(&src, &dst, &opts).is_err());
         let _ = std::fs::remove_file(&src);
         let _ = std::fs::remove_file(&dst);
     }

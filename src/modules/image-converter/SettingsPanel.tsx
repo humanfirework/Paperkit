@@ -22,6 +22,8 @@ interface SettingsPanelProps {
   onChange: (next: ImageOptions) => void;
   /** Total queued files (used to gate the crop button label). */
   fileCount?: number;
+  /** How many files currently have a crop box set. */
+  cropCount?: number;
   onOpenCrop?: () => void;
 }
 
@@ -55,6 +57,7 @@ export default function SettingsPanel({
   value,
   onChange,
   fileCount = 0,
+  cropCount = 0,
   onOpenCrop,
 }: SettingsPanelProps) {
   const { t } = useTranslation();
@@ -313,6 +316,9 @@ export default function SettingsPanel({
             </button>
           ))}
         </div>
+        <p className={subCls} style={{ color: 'var(--color-text-subtle)' }}>
+          {t('image.exifNote')}
+        </p>
       </SettingRow>
 
       {/* Watermark */}
@@ -402,6 +408,11 @@ export default function SettingsPanel({
         >
           {t('image.cropFirst')}
         </button>
+      )}
+      {cropCount > 0 && (
+        <p className={subCls} style={{ color: 'var(--color-accent)' }}>
+          {t('image.cropCount', { count: cropCount })}
+        </p>
       )}
     </div>
   );

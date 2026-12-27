@@ -177,7 +177,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
     void get().saveToStore();
   },
   setParallelJobs: (v) => {
-    set({ parallelJobs: clamp(Math.round(v), 1, 8) });
+    set({ parallelJobs: clamp(Math.round(v), 1, 4) });
     void get().saveToStore();
   },
   setFfmpegPath: (v) => {
@@ -200,6 +200,23 @@ export const useSettings = create<SettingsState>((set, get) => ({
   },
 
   saveToStore: async () => {
-    await writePersisted(buildSnapshot(get()));
+    schedulePersist();
   },
 }));
+
+// Debounce disk writes so dragging sliders (quality / font size / parallel jobs)
+// updates React state immediately while coalescing IPC + file saves into one
+// write after 250ms of quiet. Writes are serialized so saves never overlap.
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let persistChain: Promise<void> = Promise.resolve();
+
+function schedulePersist(): void {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    const snapshot = buildSnapshot(useSettings.getState());
+    persistChain = persistChain
+      .catch(() => undefined)
+      .then(() => writePersisted(snapshot));
+  }, 250);
+}

@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
 import { useSettings } from '../../settings/useSettings';
 import { readFile } from '@tauri-apps/plugin-fs';
 import { FolderOpen, Image as ImageIcon } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import { useTauriFileDrop, basename, withoutExt } from '../_shared/useTauriFileDrop';
+import {
+  clampParallelJobs,
+  makeUniqueName,
+  runPool,
+  useFfmpegBatch,
+} from '../_shared/ffmpegBatch';
 import type { ConversionStatus, FileItem } from '../_shared/types';
 
 // src/modules/audio-converter/AudioConverterPage.tsx
@@ -99,38 +104,7 @@ export default function AudioConverterPage() {
     message?: string;
   }>({ current: 0, total: 0, status: 'idle' });
   const [isRunning, setIsRunning] = useState(false);
-
-  // Listen to FFmpeg progress events (separate from sidecar://progress).
-  useEffect(() => {
-    let cancelled = false;
-    let unlisten: UnlistenFn | null = null;
-    const setup = async () => {
-      try {
-        unlisten = await listen<{ current: number; total: number; message?: string }>(
-          'ffmpeg://progress',
-          (event) => {
-            if (cancelled) return;
-            const { current, total, message } = event.payload;
-            setProgress((prev) => ({
-              ...prev,
-              current,
-              total,
-              message,
-              status: 'running',
-            }));
-          },
-        );
-        if (cancelled) unlisten();
-      } catch {
-        // Outside Tauri — silent.
-      }
-    };
-    void setup();
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, []);
+  const batch = useFfmpegBatch(setProgress);
 
   const addPaths = useCallback((paths: string[]) => {
     const audioExts = ['.mp3', '.flac', '.wav', '.aac', '.ogg', '.opus', '.m4a'];
@@ -215,10 +189,17 @@ export default function AudioConverterPage() {
   }, []);
 
   const onStart = useCallback(async () => {
-    if (files.length === 0 || !outputDir || isRunning) return;
+    const fallbackDir = (() => {
+      const p = files.find((f) => f.path)?.path ?? '';
+      const idx = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+      return idx > 0 ? p.slice(0, idx) : '';
+    })();
+    const targetDir = outputDir || fallbackDir;
+    if (files.length === 0 || !targetDir || isRunning) return;
 
     setIsRunning(true);
-    setProgress({ current: 0, total: files.length, status: 'running', message: t('common.preparing') });
+    batch.begin(files.length);
+    setProgress({ current: 0, total: files.length, fileName: files[0]?.name, status: 'running', message: t('common.preparing') });
 
     // Pre-read cover art once (shared across batch).
     let coverB64: string | undefined;
@@ -237,74 +218,85 @@ export default function AudioConverterPage() {
     if (meta.album) metadataPayload.album = meta.album;
     if (coverB64) metadataPayload.cover_b64 = coverB64;
 
-    let current = 0;
-    for (const file of files) {
-      current += 1;
+    const codec = CODEC_MAP[outputFormat];
+    const concurrency = clampParallelJobs(useSettings.getState().parallelJobs);
+    const usedNames = new Set<string>();
+    const runId = `${Date.now()}`;
+    let succeeded = 0;
+
+    await runPool(files, concurrency, async (file) => {
+      const jobId = `${runId}-${file.id}`;
+      if (!file.path) {
+        setFiles((prev) =>
+          prev.map((f) => (f.id === file.id ? { ...f, status: 'error', error: t('common.missingPath') } : f)),
+        );
+        return;
+      }
+
+      batch.add(jobId, file.name);
       setFiles((prev) =>
         prev.map((f) => (f.id === file.id ? { ...f, status: 'processing' } : f)),
       );
-      setProgress((prev) => ({
-        ...prev,
-        current,
-        fileName: file.name,
-        message: t('common.transcoding'),
-      }));
 
-      const outputPath = `${outputDir}/${withoutExt(file.name)}.${outputFormat}`;
-      const codec = CODEC_MAP[outputFormat];
+      const outputPath = `${targetDir}/${makeUniqueName(withoutExt(file.name), outputFormat, usedNames)}`;
 
-      const args: string[] = ['-i', file.path, '-vn', '-acodec', codec];
-      if (isLossy(outputFormat)) {
-        args.push('-b:a', bitrate);
-      }
-      args.push('-ar', sampleRate);
-
-      const duration = await probeDuration(file.path);
-      const filterChain = buildFilterChain(duration);
-      if (filterChain) args.push('-af', filterChain);
-      args.push(outputPath);
-
-      let ok = false;
-      let errorMsg: string | undefined;
       try {
-        const result = await invoke<FFmpegResult>('invoke_ffmpeg', { args });
-        ok = !!result?.ok;
-        if (!ok) errorMsg = result?.stderr?.slice(-200) || t('common.ffmpegFailed');
-      } catch (e) {
-        errorMsg = e instanceof Error ? e.message : String(e);
-      }
-
-      // Write metadata after successful transcode.
-      if (ok && Object.keys(metadataPayload).length > 0) {
-        try {
-          await invoke('write_audio_metadata', {
-            path: outputPath,
-            metadata: metadataPayload,
-          });
-        } catch {
-          // Metadata write is best-effort — don't fail the run.
+        const args: string[] = ['-i', file.path, '-vn', '-acodec', codec];
+        if (isLossy(outputFormat)) {
+          args.push('-b:a', bitrate);
         }
-      }
+        args.push('-ar', sampleRate);
 
-      setFiles((prev) =>
-        prev.map((f) =>
-          f.id === file.id
-            ? { ...f, status: ok ? 'done' : 'error', error: ok ? undefined : errorMsg }
-            : f,
-        ),
-      );
-    }
+        const duration = await probeDuration(file.path);
+        const filterChain = buildFilterChain(duration);
+        if (filterChain) args.push('-af', filterChain);
+        args.push(outputPath);
+
+        const result = await invoke<FFmpegResult>('invoke_ffmpeg', { args, jobId });
+        const ok = !!result?.ok;
+        const errorMsg = ok ? undefined : (result?.stderr?.slice(-200) || t('common.ffmpegFailed'));
+
+        // Write metadata after successful transcode.
+        if (ok && Object.keys(metadataPayload).length > 0) {
+          try {
+            await invoke('write_audio_metadata', {
+              path: outputPath,
+              metadata: metadataPayload,
+            });
+          } catch {
+            // Metadata write is best-effort — don't fail the run.
+          }
+        }
+
+        if (ok) succeeded += 1;
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === file.id ? { ...f, status: ok ? 'done' : 'error', error: errorMsg } : f,
+          ),
+        );
+      } catch (e) {
+        const errorMsg = e instanceof Error ? e.message : String(e);
+        setFiles((prev) =>
+          prev.map((f) => (f.id === file.id ? { ...f, status: 'error', error: errorMsg } : f)),
+        );
+      } finally {
+        batch.complete(jobId);
+      }
+    });
+    batch.end();
 
     setProgress((prev) => ({
       ...prev,
       current: files.length,
-      status: 'done',
+      total: files.length,
       message: t('common.done'),
+      status: succeeded > 0 ? 'done' : 'error',
     }));
     setIsRunning(false);
-  }, [files, outputDir, outputFormat, bitrate, sampleRate, normalize, fadeEnable, fadeInSec, fadeOutSec, meta, coverPath, isRunning, probeDuration, t]);
+  }, [files, outputDir, outputFormat, bitrate, sampleRate, normalize, fadeEnable, fadeInSec, fadeOutSec, meta, coverPath, isRunning, probeDuration, batch, t]);
 
-  const startDisabled = files.length === 0 || !outputDir || isRunning;
+  const hasFallback = files.some((f) => f.path);
+  const startDisabled = files.length === 0 || (!outputDir && !hasFallback) || isRunning;
   const lossy = isLossy(outputFormat);
 
   const settingsPanel = (

@@ -118,11 +118,17 @@ fn window_toggle_maximize(window: Window) -> Result<(), String> {
 fn invoke_ffmpeg(
     app: tauri::AppHandle,
     args: Vec<String>,
+    job_id: Option<String>,
 ) -> Result<FFmpegResult, String> {
     match ffmpeg::run_ffmpeg(args, |current, total, message| {
         let _ = app.emit(
             "ffmpeg://progress",
-            serde_json::json!({ "current": current, "total": total, "message": message }),
+            serde_json::json!({
+                "current": current,
+                "total": total,
+                "message": message,
+                "jobId": job_id.as_deref(),
+            }),
         );
     }) {
         Ok(r) => Ok(r),

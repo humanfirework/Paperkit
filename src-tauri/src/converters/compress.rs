@@ -138,6 +138,45 @@ fn compress_png(img: &image::DynamicImage, output: &Path) -> anyhow::Result<()> 
     Ok(())
 }
 
+/// Compute the output extension from CompressOptions (fallback: input ext).
+fn output_ext_for(input: &Path, opts: &CompressOptions) -> String {
+    match opts.format.as_deref().map(|s| s.to_lowercase()).as_deref() {
+        Some("jpeg") | Some("jpg") => "jpg".to_string(),
+        Some("png") => "png".to_string(),
+        Some("webp") => "webp".to_string(),
+        _ => match input.extension().and_then(|e| e.to_str()).map(|s| s.to_lowercase()).as_deref() {
+            Some("png") => "png".to_string(),
+            Some("webp") => "webp".to_string(),
+            _ => "jpg".to_string(),
+        },
+    }
+}
+
+/// Pre-allocate collision-free output paths BEFORE running rayon workers so
+/// two inputs sharing a filename (e.g. `a/pic.png` and `b/pic.png`) never write
+/// to the same file concurrently.
+fn plan_output_paths(inputs: &[PathBuf], output_dir: &Path, opts: &CompressOptions) -> Vec<PathBuf> {
+    let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
+    inputs
+        .iter()
+        .map(|input| {
+            let stem = input
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "image".to_string());
+            let ext = output_ext_for(input, opts);
+            let mut name = format!("compressed_{}.{}", stem, ext);
+            let mut n = 1;
+            while used.contains(&name.to_lowercase()) || output_dir.join(&name).exists() {
+                name = format!("compressed_{}_{}.{}", stem, n, ext);
+                n += 1;
+            }
+            used.insert(name.to_lowercase());
+            output_dir.join(name)
+        })
+        .collect()
+}
+
 /// Batch compress images in parallel using `rayon`.
 ///
 /// `on_progress(current, total, message)` is called after each file completes.
@@ -147,19 +186,56 @@ pub fn compress_batch(
     opts: &CompressOptions,
     on_progress: impl Fn(usize, usize, &str) + Send + Sync,
 ) -> anyhow::Result<Vec<CompressResult>> {
+    std::fs::create_dir_all(output_dir)?;
     let total = inputs.len();
+    let planned = plan_output_paths(inputs, output_dir, opts);
     let results: Vec<_> = inputs
         .par_iter()
+        .zip(planned.par_iter())
         .enumerate()
-        .filter_map(|(i, input)| {
-            let output = output_dir.join(format!(
-                "compressed_{}",
-                input.file_name()?.to_str()?
-            ));
-            let result = compress_image(input, &output, opts);
+        .filter_map(|(i, (input, output))| {
+            let result = compress_image(input, output, opts);
             on_progress(i + 1, total, &input.to_string_lossy());
             result.ok()
         })
         .collect();
     Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn batch_plans_unique_names_and_matching_extensions() {
+        let dir = std::env::temp_dir().join(format!("pk-compress-test-{}", uuid::Uuid::new_v4()));
+        let sub_a = dir.join("a");
+        let sub_b = dir.join("b");
+        let out_dir = dir.join("out");
+        std::fs::create_dir_all(&sub_a).unwrap();
+        std::fs::create_dir_all(&sub_b).unwrap();
+
+        let a = sub_a.join("pic.png");
+        let b = sub_b.join("pic.png");
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(16, 16))
+            .save(&a)
+            .unwrap();
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(16, 16))
+            .save(&b)
+            .unwrap();
+
+        let opts = CompressOptions { quality: Some(80), format: Some("jpeg".into()) };
+        let planned = plan_output_paths(&[a.clone(), b.clone()], &out_dir, &opts);
+        assert_ne!(planned[0], planned[1]);
+        assert_eq!(planned[0].extension().unwrap(), "jpg");
+
+        let res = compress_batch(&[a, b], &out_dir, &opts, |_, _, _| {}).unwrap();
+        assert_eq!(res.len(), 2);
+        let mut outputs: Vec<&str> = res.iter().map(|r| r.output.as_str()).collect();
+        outputs.sort();
+        outputs.dedup();
+        assert_eq!(outputs.len(), 2);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

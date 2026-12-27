@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
 import { useSettings } from '../../settings/useSettings';
+import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
 import { Eraser, FilePlus2 } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
@@ -75,10 +76,9 @@ export default function ImageConverterPage() {
     ...DEFAULT_IMAGE_OPTIONS,
     outputDir: useSettings.getState().defaultOutputDir,
   }));
-  // Crop selections are stored for future use; the Rust image converter does
-  // not yet expose a `crop_box` field (see types.ts), so the value is only
-  // written, never read. Skip the unused state slot to satisfy noUnusedLocals.
-  const [, setCropBoxes] = useState<Record<string, CropBox>>({});
+  // Per-file crop rectangles [x, y, w, h] in source pixels; applied only to
+  // the files that have an explicit selection via single-input invocations.
+  const [cropBoxes, setCropBoxes] = useState<Record<string, CropBox>>({});
   const [cropTarget, setCropTarget] = useState<string | null>(null);
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
@@ -118,6 +118,15 @@ export default function ImageConverterPage() {
     },
     [],
   );
+
+  const addPaths = useCallback((paths: string[]) => {
+    const items = paths
+      .filter((p) => IMAGE_EXT_RE.test(p))
+      .map(makeItemFromPath);
+    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+  }, []);
+
+  useTauriFileDrop({ onPaths: addPaths });
 
   const handleFiles = useCallback((incoming: File[]) => {
     const items = incoming.map(makeItemFromFile);
@@ -234,26 +243,56 @@ export default function ImageConverterPage() {
       return;
     }
 
-    const inputs = validFiles.map((f) => f.path);
     const outDir = options.outputDir || dirOf(validFiles[0].path);
     const opts = toImageOptions(options);
 
+    const isValidBox = (b?: CropBox): b is CropBox =>
+      Array.isArray(b) && b.length === 4 && b[2] > 0 && b[3] > 0;
+
+    const plainFiles = validFiles.filter((f) => !isValidBox(cropBoxes[f.id]));
+    const croppedFiles = validFiles.filter((f) => isValidBox(cropBoxes[f.id]));
+
+    const allResults: ConvertResultEntry[] = [];
+    let lastError = '';
+
     try {
-      const results = await invoke<ConvertResultEntry[]>('convert_image', {
-        inputs,
-        outputDir: outDir,
-        opts,
-      });
+      if (plainFiles.length > 0) {
+        const results = await invoke<ConvertResultEntry[]>('convert_image', {
+          inputs: plainFiles.map((f) => f.path),
+          outputDir: outDir,
+          opts,
+        });
+        allResults.push(...results);
+      }
+
+      // Cropped files run one-by-one with their own crop box so different-sized
+      // images in the same batch are never cropped with another image's rect.
+      for (const f of croppedFiles) {
+        const box = cropBoxes[f.id];
+        try {
+          const results = await invoke<ConvertResultEntry[]>('convert_image', {
+            inputs: [f.path],
+            outputDir: outDir,
+            opts: {
+              ...opts,
+              crop: { x: box[0], y: box[1], width: box[2], height: box[3] },
+            },
+          });
+          allResults.push(...results);
+        } catch (err) {
+          lastError = errMessage(err);
+        }
+      }
 
       // Map results back to file items by matching the input path.
-      const outputByInput = new Map(results.map((r) => [r.input, r.output]));
+      const outputByInput = new Map(allResults.map((r) => [r.input, r.output]));
       let succeeded = 0;
       for (const f of validFiles) {
         if (outputByInput.has(f.path)) {
           succeeded += 1;
           setFileStatus(f.id, 'done');
         } else {
-          setFileStatus(f.id, 'error', t('common.convertFailedSkipped'));
+          setFileStatus(f.id, 'error', lastError || t('common.convertFailedSkipped'));
         }
       }
 
@@ -280,7 +319,7 @@ export default function ImageConverterPage() {
     } finally {
       setIsRunning(false);
     }
-  }, [files, isRunning, options, setFileStatus, t]);
+  }, [files, isRunning, options, cropBoxes, setFileStatus, t]);
 
   const cropTargetFile = cropTarget
     ? files.find((f) => f.id === cropTarget) ?? null
@@ -307,6 +346,7 @@ export default function ImageConverterPage() {
             value={options}
             onChange={setOptions}
             fileCount={files.length}
+            cropCount={Object.keys(cropBoxes).length}
             onOpenCrop={openCrop}
           />
         }

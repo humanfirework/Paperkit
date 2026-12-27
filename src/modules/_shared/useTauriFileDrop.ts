@@ -2,30 +2,64 @@ import { useEffect } from 'react';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 // src/modules/_shared/useTauriFileDrop.ts
-// Tauri 2 production drag/drop listener. When `dragDropEnabled` is left at its
-// default (true) the webview suppresses HTML5 drag/drop events and emits
-// `tauri://file-drop` instead — this hook picks up those paths. In a plain
-// browser dev session the event never fires, so the hook is a silent no-op
-// and the HTML5-based `useFileDrop` takes over.
+// Tauri 2 production drag/drop listener. With `dragDropEnabled` enabled (the
+// Tauri default) the webview suppresses HTML5 drag/drop and emits native drop
+// events instead:
+//   • Tauri 2: `tauri://drag-drop` with payload `{ paths: string[], position }`
+//   • Legacy  : `tauri://file-drop` with payload `string[]`
+// We listen to both and deduplicate bursts so a single drop never adds twice.
+// In a plain browser session neither event fires and HTML5 `useFileDrop` runs.
 
 interface UseTauriFileDropOptions {
   onPaths: (paths: string[]) => void;
 }
 
+interface TauriDragDropEvent {
+  paths?: string[];
+}
+
+const extractPaths = (payload: unknown): string[] => {
+  if (Array.isArray(payload)) {
+    return payload.filter((p): p is string => typeof p === 'string');
+  }
+  if (payload && typeof payload === 'object' && 'paths' in payload) {
+    const paths = (payload as TauriDragDropEvent).paths;
+    if (Array.isArray(paths)) {
+      return paths.filter((p): p is string => typeof p === 'string');
+    }
+  }
+  return [];
+};
+
 export const useTauriFileDrop = ({ onPaths }: UseTauriFileDropOptions) => {
   useEffect(() => {
     let cancelled = false;
-    let unlisten: UnlistenFn | null = null;
+    const unlisteners: UnlistenFn[] = [];
+    let lastSignature = '';
+    let lastTime = 0;
+
+    const dispatch = (payload: unknown) => {
+      const paths = extractPaths(payload);
+      if (paths.length === 0) return;
+      const signature = paths.join('\u0000');
+      const now = Date.now();
+      if (signature === lastSignature && now - lastTime < 300) return;
+      lastSignature = signature;
+      lastTime = now;
+      onPaths(paths);
+    };
 
     const setup = async () => {
       try {
-        unlisten = await listen<string[]>('tauri://file-drop', (event) => {
-          const paths = event.payload;
-          if (Array.isArray(paths) && paths.length > 0) {
-            onPaths(paths);
-          }
-        });
-        if (cancelled) unlisten();
+        const fns = await Promise.all([
+          listen<unknown>('tauri://drag-drop', (event) => dispatch(event.payload)),
+          listen<unknown>('tauri://file-drop', (event) => dispatch(event.payload)),
+        ]);
+        if (cancelled) {
+          fns.forEach((fn) => fn());
+        } else {
+          unlisteners.push(...fns);
+        }
       } catch {
         // Outside Tauri (browser dev) — silent no-op.
       }
@@ -35,7 +69,7 @@ export const useTauriFileDrop = ({ onPaths }: UseTauriFileDropOptions) => {
 
     return () => {
       cancelled = true;
-      unlisten?.();
+      unlisteners.forEach((fn) => fn());
     };
   }, [onPaths]);
 };

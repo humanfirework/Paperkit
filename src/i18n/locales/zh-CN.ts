@@ -391,7 +391,7 @@ const zhCN = {
     'image-converter': {
       title: '图片转换',
       desc: 'PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF 互转',
-      pageDesc: '批量图片格式互转，支持裁剪、压缩、旋转、翻转、缩放与 EXIF 剥离。',
+      pageDesc: '批量图片格式互转，支持按张裁剪、压缩、旋转、翻转、缩放与文字水印（重编码自动去除 EXIF）。',
       convert: '开始转换',
       cropTitle: '裁剪图片',
       livePreview: '实时预览',
@@ -810,6 +810,8 @@ const zhCN = {
     exifStrip: '剥离',
     chooseDir: '选择目录（留空则同源）',
     cropFirst: '裁剪首张图片',
+    exifNote: '重编码输出会自动去除 EXIF 元数据',
+    cropCount: '已为 {{count}} 张图片设置裁剪（仅裁剪这些图片）',
   },
   playerPanel: {
     collapse: '收起',

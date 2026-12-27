@@ -159,7 +159,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
                 fontFamily: 'var(--font-mono)',
               }}
             >
-              ⌘K
+              {/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}
             </kbd>
           </button>
         </div>

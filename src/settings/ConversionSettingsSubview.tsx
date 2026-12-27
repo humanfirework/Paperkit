@@ -49,7 +49,7 @@ export default function ConversionSettingsSubview() {
             className="text-[11px]"
             style={{ color: 'var(--color-text-subtle)' }}
           >
-            用于图像 / 视频转码的默认 CRF / 质量参数；可被各模块覆盖。
+            预留全局默认值；各模块当前以右侧设置面板中的质量参数为准。
           </div>
         </div>
       </section>
@@ -89,6 +89,12 @@ export default function ConversionSettingsSubview() {
                     style={{ color: 'var(--color-text)' }}
                   >
                     {opt.label}
+                    <span
+                      className="ml-1.5 text-[11px] font-normal"
+                      style={{ color: 'var(--color-text-subtle)' }}
+                    >
+                      （当前版本重名自动加序号，此项暂不生效）
+                    </span>
                   </div>
                   <div
                     className="text-[11px]"
@@ -115,17 +121,17 @@ export default function ConversionSettingsSubview() {
           <Slider
             value={parallelJobs}
             min={1}
-            max={8}
+            max={4}
             step={1}
             onChange={setParallelJobs}
-            label="并行数 · 1 - 8"
+            label="并行数 · 1 - 4"
             format={(v) => `${v} 个并发`}
           />
           <div
             className="text-[11px]"
             style={{ color: 'var(--color-text-subtle)' }}
           >
-            批量转换时同时运行的 FFmpeg 进程数；过高会占用大量 CPU。
+            音频 / 视频 / GIF 批量转换时同时运行的 FFmpeg 进程数（1-4，过高会占用大量 CPU 与内存）。
           </div>
         </div>
       </section>

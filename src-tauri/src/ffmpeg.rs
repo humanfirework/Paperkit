@@ -4,9 +4,8 @@
 //! process, and parses `time=HH:MM:SS.ms` progress lines from stderr to drive
 //! the `on_progress` callback.
 //!
-//! Stage 0: total duration is reported as `0` (unknown) when not supplied;
-//! the frontend can derive a percentage if it already probed the duration via
-//! `ffprobe`. A proper probe-on-run helper can be added in a later stage.
+//! Stage 0: `total` is parsed from ffmpeg's `Duration:` banner (falls back
+//! to `0` if unknown); progress callbacks receive `(current_ms, total_ms, line)`.
 
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Command, Stdio};
@@ -98,15 +97,25 @@ where
     });
 
     // Stream stderr line-by-line, invoking on_progress for every `time=` line.
+    // Track total duration from ffmpeg's `Duration: HH:MM:SS.ms` banner so the
+    // UI gets a real percentage instead of `current / 0`.
     let stderr_reader = BufReader::new(stderr);
     let mut stderr_buf = String::new();
+    let mut total_ms = 0u64;
     for line in stderr_reader.lines() {
         let line = match line {
             Ok(l) => l,
             Err(_) => break,
         };
+        if total_ms == 0 {
+            if let Some(d) = parse_duration_ms(&line) {
+                if d > 0 {
+                    total_ms = d;
+                }
+            }
+        }
         if let Some(time_ms) = parse_time_ms(&line) {
-            on_progress(time_ms, 0, &line);
+            on_progress(time_ms, total_ms, &line);
         }
         stderr_buf.push_str(&line);
         stderr_buf.push('\n');
@@ -161,6 +170,27 @@ fn parse_time_ms(line: &str) -> Option<u64> {
     let h: u64 = h.parse().ok()?;
     let m: u64 = m.parse().ok()?;
     // seconds may contain a fractional part
+    let s_f: f64 = s.parse().ok()?;
+    Some(h * 3_600_000 + m * 60_000 + (s_f * 1000.0) as u64)
+}
+
+/// Parse `Duration: HH:MM:SS(.ms)?` from ffmpeg's input header banner into
+/// milliseconds. Returns `None` when the line has no Duration token.
+fn parse_duration_ms(line: &str) -> Option<u64> {
+    let idx = line.find("Duration:")?;
+    let rest = line[idx + "Duration:".len()..].trim_start();
+    let token: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == ':' || *c == '.')
+        .collect();
+    let token = token.trim_end_matches('.');
+    let mut parts = token.split(':');
+    let (h, m, s) = match (parts.next(), parts.next(), parts.next()) {
+        (Some(h), Some(m), Some(s)) => (h, m, s),
+        _ => return None,
+    };
+    let h: u64 = h.parse().ok()?;
+    let m: u64 = m.parse().ok()?;
     let s_f: f64 = s.parse().ok()?;
     Some(h * 3_600_000 + m * 60_000 + (s_f * 1000.0) as u64)
 }
@@ -284,6 +314,16 @@ mod tests {
         assert_eq!(parse_time_ms("frame= 1 time=00:01:23.45"), Some(83450));
         assert_eq!(parse_time_ms("time=01:00:00.000"), Some(3_600_000));
         assert_eq!(parse_time_ms("no time here"), None);
+    }
+
+    #[test]
+    fn parses_duration_ms_from_banner() {
+        assert_eq!(
+            parse_duration_ms("  Duration: 00:03:25.12, start: 0.000000, bitrate: 192 kb/s"),
+            Some(205_120)
+        );
+        assert_eq!(parse_duration_ms("  Duration: 01:00:00, start: 0"), Some(3_600_000));
+        assert_eq!(parse_duration_ms("frame= 10 time=00:00:01.00"), None);
     }
 
     #[test]

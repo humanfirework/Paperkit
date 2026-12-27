@@ -391,7 +391,7 @@ const en = {
     'image-converter': {
       title: 'Image Converter',
       desc: 'Convert between PNG/JPG/WebP/BMP/GIF/ICO/TIFF/AVIF',
-      pageDesc: 'Batch image format conversion with crop, compress, rotate, flip, scale and EXIF strip.',
+      pageDesc: 'Batch image format conversion with per-image crop, compress, rotate, flip, scale and watermark (EXIF stripped on re-encode).',
       convert: 'Start Conversion',
       cropTitle: 'Crop image',
       livePreview: 'Live preview',
@@ -810,6 +810,8 @@ const en = {
     exifStrip: 'Strip',
     chooseDir: 'Choose directory (empty = same as source)',
     cropFirst: 'Crop first image',
+    exifNote: 'Re-encoding automatically strips EXIF metadata',
+    cropCount: 'Crop set on {{count}} image(s) (applied only to those)',
   },
   playerPanel: {
     collapse: 'Collapse',

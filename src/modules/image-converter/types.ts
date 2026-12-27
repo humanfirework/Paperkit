@@ -101,8 +101,8 @@ export const WATERMARK_POSITIONS: WatermarkPosition[] = [
  * Notes:
  * - `outputDir` is NOT part of ImageOptions — it's a separate `output_dir`
  *   command parameter.
- * - Crop is not supported by the Rust converter (no `crop_box` field); the
- *   CropDialog remains in the UI for future use but crop is not applied.
+ * - `crop` is per-file (passed by the page only for the single input that has a
+ *   crop selection, never applied to a whole batch of differently sized images).
  * - `quality` is only emitted for lossy formats; null otherwise.
  * - Watermark is only emitted when non-null AND has non-empty text.
  */
@@ -140,5 +140,6 @@ export const toImageOptions = (
     flip_v: o.flipV || null,
     strip_exif: o.stripExif || null,
     watermark,
+    crop: null,
   };
 };

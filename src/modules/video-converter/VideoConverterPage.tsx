@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '../../lib/dialog';
 import { useSettings } from '../../settings/useSettings';
 import { Eraser, FilePlus2, FolderOpen } from 'lucide-react';
 import ConverterLayout from '../_shared/ConverterLayout';
 import type { FileItem, FileStatus, ProgressInfo } from '../_shared/types';
+import { useTauriFileDrop } from '../_shared/useTauriFileDrop';
+import {
+  clampParallelJobs,
+  makeUniqueName,
+  runPool,
+  useFfmpegBatch,
+} from '../_shared/ffmpegBatch';
 
 // src/modules/video-converter/VideoConverterPage.tsx
 // Video transcoder: presets (mobile / web / wechat / custom) + optional clip.
@@ -36,12 +42,6 @@ interface FFmpegResult {
   stderr: string;
   code: number | null;
   duration_ms: number;
-}
-
-interface FFmpegProgress {
-  current: number;
-  total: number;
-  message?: string;
 }
 
 const VIDEO_FORMATS: VideoFormat[] = ['MP4', 'WebM', 'MKV', 'MOV', 'AVI'];
@@ -174,31 +174,7 @@ export default function VideoConverterPage() {
   }));
   const [progress, setProgress] = useState<ProgressInfo>(INITIAL_PROGRESS);
   const [isRunning, setIsRunning] = useState(false);
-
-  // ffmpeg progress listener.
-  useEffect(() => {
-    let cancelled = false;
-    let un: UnlistenFn | null = null;
-    listen<FFmpegProgress>('ffmpeg://progress', (e) => {
-      if (cancelled) return;
-      setProgress((p) => ({
-        ...p,
-        message: e.payload.message ?? p.message,
-        status: 'running',
-      }));
-    })
-      .then((fn) => {
-        un = fn;
-        if (cancelled) fn();
-      })
-      .catch(() => {
-        // browser dev — ignore
-      });
-    return () => {
-      cancelled = true;
-      un?.();
-    };
-  }, []);
+  const batch = useFfmpegBatch(setProgress);
 
   const set = useCallback(
     <K extends keyof VideoOptions>(k: K, v: VideoOptions[K]) =>
@@ -214,6 +190,15 @@ export default function VideoConverterPage() {
     },
     [],
   );
+
+  const addPaths = useCallback((paths: string[]) => {
+    const items = paths
+      .filter((p) => VIDEO_EXT_RE.test(p))
+      .map(makeItemFromPath);
+    if (items.length > 0) setFiles((prev) => [...prev, ...items]);
+  }, []);
+
+  useTauriFileDrop({ onPaths: addPaths });
 
   const handleFiles = useCallback((incoming: File[]) => {
     const items = incoming
@@ -275,6 +260,7 @@ export default function VideoConverterPage() {
   const handleStart = useCallback(async () => {
     if (files.length === 0 || isRunning) return;
     setIsRunning(true);
+    batch.begin(files.length);
     setProgress({
       current: 0,
       total: files.length,
@@ -284,31 +270,28 @@ export default function VideoConverterPage() {
     });
 
     const codec = CODECS[options.format];
+    const concurrency = clampParallelJobs(useSettings.getState().parallelJobs);
+    const usedNames = new Set<string>();
+    const runId = `${Date.now()}`;
     let succeeded = 0;
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      setProgress((p) => ({
-        ...p,
-        current: i,
-        total: files.length,
-        fileName: f.name,
-        message: t('common.transcoding'),
-        status: 'running',
-      }));
-      setFileStatus(f.id, 'processing');
 
+    await runPool(files, concurrency, async (f) => {
       if (!f.path) {
         setFileStatus(f.id, 'error', t('common.missingPath'));
-        continue;
+        return;
       }
+
+      const jobId = `${runId}-${f.id}`;
+      batch.add(jobId, f.name);
+      setFileStatus(f.id, 'processing');
 
       const base = f.name.replace(/\.[^.]+$/, '');
       const outDir = options.outputDir || dirOf(f.path);
-      const outputPath = joinPath(outDir, `${base}.${codec.ext}`);
+      const outputPath = joinPath(outDir, makeUniqueName(base, codec.ext, usedNames));
       const args = buildArgs(f.path, outputPath, options);
 
       try {
-        const result = await invoke<FFmpegResult>('invoke_ffmpeg', { args });
+        const result = await invoke<FFmpegResult>('invoke_ffmpeg', { args, jobId });
         if (result?.ok) {
           succeeded += 1;
           setFileStatus(f.id, 'done');
@@ -317,8 +300,11 @@ export default function VideoConverterPage() {
         }
       } catch (err) {
         setFileStatus(f.id, 'error', errMessage(err));
+      } finally {
+        batch.complete(jobId);
       }
-    }
+    });
+    batch.end();
 
     setProgress((p) => ({
       ...p,
@@ -331,7 +317,7 @@ export default function VideoConverterPage() {
       status: succeeded === files.length ? 'done' : 'error',
     }));
     setIsRunning(false);
-  }, [files, isRunning, options, setFileStatus, t]);
+  }, [files, isRunning, options, setFileStatus, batch, t]);
 
   return (
     <ConverterLayout

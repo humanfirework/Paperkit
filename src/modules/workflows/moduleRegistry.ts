@@ -370,7 +370,10 @@ register({
       '-y',
       String(ctx.params.output ?? ''),
     ];
-    await invoke('invoke_ffmpeg', { args });
+    const ffmpegRes = await invoke<{ ok?: boolean; stderr?: string }>('invoke_ffmpeg', { args });
+    if (!ffmpegRes?.ok) {
+      throw new Error(ffmpegRes?.stderr?.slice(-200) || 'FFmpeg 提取音频失败');
+    }
     return { output: String(ctx.params.output ?? '') };
   },
 });
