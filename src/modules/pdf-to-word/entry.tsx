@@ -7,7 +7,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'pdf-to-word',
-  category: 'document',
+  category: 'pdf',
   title: 'PDF 转 Word',
   titleKey: 'modules.pdf-to-word.title',
   icon: FileType2,

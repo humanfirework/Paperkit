@@ -4,7 +4,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'pdf-to-markdown',
-  category: 'document',
+  category: 'pdf',
   title: 'PDF 转 Markdown',
   icon: FileText,
   formats: ['PDF', 'MD'],

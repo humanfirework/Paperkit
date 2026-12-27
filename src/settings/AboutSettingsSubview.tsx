@@ -6,7 +6,7 @@ import { ExternalLink, Heart, RefreshCw } from 'lucide-react';
 
 import { open as shellOpen } from '@tauri-apps/plugin-shell';
 
-const APP_VERSION = 'v2.0.5';
+const APP_VERSION = 'v2.0.6';
 const REPO_URL = 'https://github.com/humanfirework/Paperkit';
 const RELEASES_URL = `${REPO_URL}/releases`;
 

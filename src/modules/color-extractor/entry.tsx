@@ -10,7 +10,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'color-extractor',
-  category: 'utility',
+  category: 'image',
   title: '颜色提取',
   icon: Palette,
   formats: ['PNG', 'JPG', 'WebP', 'BMP'],

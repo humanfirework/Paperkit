@@ -67,10 +67,22 @@
   --group-documents-soft: rgba(176, 124, 62, 0.1);
   --group-tools-fg: #64707e;
   --group-tools-soft: rgba(100, 112, 126, 0.1);
+  --group-dev-fg: #4f6fb5;
+  --group-dev-soft: rgba(79, 111, 181, 0.1);
+  --group-texts-fg: #7a6bc4;
+  --group-texts-soft: rgba(122, 107, 196, 0.1);
+  --group-calculations-fg: #8f7d3c;
+  --group-calculations-soft: rgba(143, 125, 60, 0.1);
   --group-ai-fg: #7a6bc4;
   --group-ai-soft: rgba(122, 107, 196, 0.1);
 
   /* === Category colors (8 hues, consumed by the 3D graph only) === */
+  --cat-pdf-fg: #b54e4e;
+  --cat-pdf-soft: rgba(181, 78, 78, 0.11);
+  --cat-encode-fg: #3f8a6e;
+  --cat-encode-soft: rgba(63, 138, 110, 0.11);
+  --cat-text-fg: #7a6bc4;
+  --cat-text-soft: rgba(122, 107, 196, 0.11);
   --cat-launcher-fg: #4a7bd8;
   --cat-launcher-soft: rgba(74, 123, 216, 0.12);
   --cat-image-fg: #3e8e7e;

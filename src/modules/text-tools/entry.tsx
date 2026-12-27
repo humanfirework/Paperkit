@@ -8,7 +8,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'text-tools',
-  category: 'utility',
+  category: 'text',
   title: '文本工具',
   titleKey: 'modules.text-tools.title',
   icon: Type,

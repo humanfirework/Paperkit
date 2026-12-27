@@ -8,7 +8,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'pdf-to-excel',
-  category: 'document',
+  category: 'pdf',
   title: 'PDF 转 Excel',
   titleKey: 'modules.pdf-to-excel.title',
   icon: FileSpreadsheet,

@@ -9,7 +9,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'pdf-tools',
-  category: 'document',
+  category: 'pdf',
   title: 'PDF 工具',
   icon: FileText,
   formats: ['PDF', 'JPG', 'PNG'],

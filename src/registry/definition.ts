@@ -20,11 +20,14 @@ export type ModuleCategory =
   | 'image'
   | 'video'
   | 'audio'
+  | 'pdf'
   | 'document'
   | 'archive'
   | 'player'
   | 'utility'
+  | 'encode'
   | 'developer'
+  | 'text'
   | 'calc';
 
 /**

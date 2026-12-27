@@ -1,31 +1,35 @@
 import { create } from 'zustand';
 
 // src/store/useSidebar.ts
-// Sidebar state. The rail is now an accordion: at most ONE super-group is
-// expanded at a time, so the 19 modules never stack into an 800px wall.
+// Sidebar state — multi-open groups.
 //
-//   collapsed        — 56px icon rail vs 240px expanded rail (persisted)
-//   expandedGroupId  — which super-group is open (`null` = all closed)
-//   query            — live filter for the sidebar search box
+//   collapsed       — 56px icon rail vs 240px expanded rail (persisted)
+//   expandedGroupIds— set of open super-group ids (multiple groups can stay
+//                     open at once; persisted across launches)
+//   query           — live filter for the sidebar search box
 //
-// The group state is persisted so reopening the app restores the last
-// section the user was browsing. When the active module changes, the
-// Sidebar expands that module's group automatically.
+// Unlike the old single-group accordion, opening one group never collapses
+// the others, and navigating to a module expands its group without closing
+// groups the user already opened.
 
 export interface SidebarState {
   collapsed: boolean;
   query: string;
-  expandedGroupId: string | null;
+  expandedGroupIds: string[];
   toggleCollapsed: () => void;
   setCollapsed: (c: boolean) => void;
   setQuery: (q: string) => void;
   toggleGroup: (id: string) => void;
-  setExpandedGroup: (id: string | null) => void;
+  /** Ensure `id` is open without closing other open groups. */
+  expandGroup: (id: string) => void;
+  setExpandedGroups: (ids: string[]) => void;
+  expandAll: (ids: string[]) => void;
+  collapseAll: () => void;
 }
 
 const COLLAPSE_KEY = 'nexus-sidebar-collapsed';
-const GROUP_KEY = 'nexus-sidebar-group';
-const DEFAULT_GROUP = 'launcher';
+const LEGACY_GROUP_KEY = 'nexus-sidebar-group';
+const GROUPS_KEY = 'nexus-sidebar-groups-v2';
 
 const loadCollapsed = (): boolean => {
   try {
@@ -47,23 +51,28 @@ const persistCollapsed = (c: boolean): void => {
   }
 };
 
-const loadGroup = (): string | null => {
+const loadGroups = (): string[] => {
   try {
-    const raw =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem(GROUP_KEY)
-        : null;
-    if (raw === null) return DEFAULT_GROUP;
-    if (raw === '') return null;
-    return raw;
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(GROUPS_KEY);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === 'string')
+        : [];
+    }
+    // One-time migration from the old single-group key.
+    const legacy = localStorage.getItem(LEGACY_GROUP_KEY);
+    if (legacy) return [legacy];
+    return [];
   } catch {
-    return DEFAULT_GROUP;
+    return [];
   }
 };
 
-const persistGroup = (id: string | null): void => {
+const persistGroups = (ids: string[]): void => {
   try {
-    localStorage.setItem(GROUP_KEY, id ?? '');
+    localStorage.setItem(GROUPS_KEY, JSON.stringify(ids));
   } catch {
     // Swallow.
   }
@@ -72,7 +81,7 @@ const persistGroup = (id: string | null): void => {
 export const useSidebar = create<SidebarState>((set) => ({
   collapsed: loadCollapsed(),
   query: '',
-  expandedGroupId: loadGroup(),
+  expandedGroupIds: loadGroups(),
   toggleCollapsed: () =>
     set((s) => {
       const next = !s.collapsed;
@@ -88,12 +97,31 @@ export const useSidebar = create<SidebarState>((set) => ({
   setQuery: (q) => set({ query: q }),
   toggleGroup: (id) =>
     set((s) => {
-      const next = s.expandedGroupId === id ? null : id;
-      persistGroup(next);
-      return { expandedGroupId: next };
+      const next = s.expandedGroupIds.includes(id)
+        ? s.expandedGroupIds.filter((g) => g !== id)
+        : [...s.expandedGroupIds, id];
+      persistGroups(next);
+      return { expandedGroupIds: next };
     }),
-  setExpandedGroup: (id) => {
-    persistGroup(id);
-    set({ expandedGroupId: id });
+  expandGroup: (id) =>
+    set((s) => {
+      if (s.expandedGroupIds.includes(id)) return {};
+      const next = [...s.expandedGroupIds, id];
+      persistGroups(next);
+      return { expandedGroupIds: next };
+    }),
+  setExpandedGroups: (ids) => {
+    const next = Array.from(new Set(ids));
+    persistGroups(next);
+    set({ expandedGroupIds: next });
+  },
+  expandAll: (ids) => {
+    const next = Array.from(new Set(ids));
+    persistGroups(next);
+    set({ expandedGroupIds: next });
+  },
+  collapseAll: () => {
+    persistGroups([]);
+    set({ expandedGroupIds: [] });
   },
 }));

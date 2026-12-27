@@ -51,6 +51,9 @@ export const CATEGORY_COLOR: Record<ModuleCategory, string> = {
   image: '#3e8e7e',
   video: '#7a6bc4',
   audio: '#4f9aa6',
+  pdf: '#b54e4e',
+  encode: '#3f8a6e',
+  text: '#7a6bc4',
   document: '#b07c3e',
   archive: '#b06a6a',
   player: '#5e6bc0',
@@ -315,7 +318,7 @@ export default function ModuleGraph({ modules, onSelectModule }: ModuleGraphProp
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px]">
         {(
-          ['launcher', 'image', 'video', 'audio', 'document', 'archive', 'player', 'utility'] as ModuleCategory[]
+          ['image', 'video', 'audio', 'pdf', 'document', 'encode', 'developer', 'text', 'calc', 'archive', 'utility', 'launcher'] as ModuleCategory[]
         ).map((cat) => (
           <span
             key={cat}

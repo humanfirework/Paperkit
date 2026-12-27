@@ -7,7 +7,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'pdf-to-images',
-  category: 'document',
+  category: 'pdf',
   title: 'PDF 转图片',
   titleKey: 'modules.pdf-to-images.title',
   icon: Images,

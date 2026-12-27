@@ -20,6 +20,7 @@ import { useReducedMotion } from '../lib/useReducedMotion';
 import {
   SIDEBAR_FIXED,
   SUPER_GROUPS,
+  categoryColor,
   superGroupForCategory,
 } from '../registry/categoryStyle';
 
@@ -57,6 +58,8 @@ interface ModuleRowProps {
   onPin: (id: string) => void;
   pinned: boolean;
   label: string;
+  /** Optional breadcrumb (e.g. group › category) shown below search results. */
+  subtitle?: string;
 }
 
 function ModuleRow({
@@ -67,6 +70,7 @@ function ModuleRow({
   onPin,
   pinned,
   label,
+  subtitle,
 }: ModuleRowProps) {
   const Icon = mod.icon;
 
@@ -92,8 +96,10 @@ function ModuleRow({
     <button
       type="button"
       onClick={() => onSelect(mod.id)}
-      title={label}
-      className="group flex h-[30px] w-full items-center gap-2 rounded-[var(--radius-md)] px-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--color-hover)]"
+      title={subtitle ? `${label} · ${subtitle}` : label}
+      className={`group flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--color-hover)] ${
+        subtitle ? 'min-h-[42px] py-1' : 'h-[30px]'
+      }`}
       style={{
         color: active ? 'var(--color-text)' : 'var(--color-text-muted)',
         backgroundColor: active ? 'var(--color-active)' : undefined,
@@ -105,7 +111,19 @@ function ModuleRow({
         className="shrink-0"
         style={{ color: active ? 'var(--color-accent)' : 'currentColor' }}
       />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {subtitle ? (
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate">{label}</span>
+          <span
+            className="truncate text-[10px] font-normal"
+            style={{ color: 'var(--color-text-subtle)' }}
+          >
+            {subtitle}
+          </span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+      )}
       {pinned ? (
         <span
           className="flex h-4 w-4 shrink-0 items-center justify-center group-hover:hidden"
@@ -200,9 +218,11 @@ export default function Sidebar({
   const collapsed = storedCollapsed || narrow;
   const query = useSidebar((s) => s.query);
   const setQuery = useSidebar((s) => s.setQuery);
-  const expandedGroupId = useSidebar((s) => s.expandedGroupId);
+  const expandedGroupIds = useSidebar((s) => s.expandedGroupIds);
   const toggleGroup = useSidebar((s) => s.toggleGroup);
-  const setExpandedGroup = useSidebar((s) => s.setExpandedGroup);
+  const expandGroup = useSidebar((s) => s.expandGroup);
+  const expandAll = useSidebar((s) => s.expandAll);
+  const collapseAll = useSidebar((s) => s.collapseAll);
   const pinnedModules = useNavigation((s) => s.pinnedModules);
   const recentModules = useNavigation((s) => s.recentModules);
   const togglePin = useNavigation((s) => s.togglePin);
@@ -236,15 +256,14 @@ export default function Sidebar({
     return map;
   }, [modulesByCategory]);
 
-  // Expand the group that owns the active module whenever navigation
-  // changes — the rail stays short but the current location is always
-  // visible.
+  // Expand the group that owns the active module without collapsing any
+  // group the user already opened — multi-open navigation stays stable.
   useEffect(() => {
     if (!activeModuleId) return;
     const mod = allModules.find((m) => m.id === activeModuleId);
     if (!mod) return;
     const group = superGroupForCategory(mod.category);
-    if (group) setExpandedGroup(group.id);
+    if (group) expandGroup(group.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeModuleId]);
 
@@ -457,18 +476,30 @@ export default function Sidebar({
         {/* Search results replace the accordion entirely */}
         {hasFilter && filteredModules ? (
           <div className={collapsed ? 'flex flex-col items-center gap-1' : 'flex flex-col gap-0.5'}>
-            {filteredModules.map((mod) => (
-              <ModuleRow
-                key={mod.id}
-                mod={mod}
-                active={mod.id === activeModuleId}
-                collapsed={collapsed}
-                onSelect={onSelectModule}
-                onPin={togglePin}
-                pinned={pinnedModules.includes(mod.id)}
-                label={t(`modules.${mod.id}.title`, mod.title)}
-              />
-            ))}
+            {filteredModules.map((mod) => {
+              const sg = superGroupForCategory(mod.category);
+              const groupLabel = sg ? t(sg.labelKey, sg.fallbackLabel) : '';
+              const catLabel = t(`nav.${mod.category}`, mod.category);
+              return (
+                <ModuleRow
+                  key={mod.id}
+                  mod={mod}
+                  active={mod.id === activeModuleId}
+                  collapsed={collapsed}
+                  onSelect={onSelectModule}
+                  onPin={togglePin}
+                  pinned={pinnedModules.includes(mod.id)}
+                  label={t(`modules.${mod.id}.title`, mod.title)}
+                  subtitle={
+                    collapsed
+                      ? undefined
+                      : groupLabel && groupLabel !== catLabel
+                        ? `${groupLabel} › ${catLabel}`
+                        : catLabel
+                  }
+                />
+              );
+            })}
             {filteredModules.length === 0 && (
               <div
                 className="flex flex-col items-center gap-1 px-2 py-6 text-center"
@@ -481,10 +512,39 @@ export default function Sidebar({
           </div>
         ) : (
           <div className={collapsed ? 'flex flex-col items-center gap-1' : 'flex flex-col gap-1'}>
+            {!collapsed && (
+              <div className="mb-0.5 flex items-center justify-between px-2 pb-1">
+                <span
+                  className="text-[11px] font-semibold uppercase"
+                  style={{
+                    color: 'var(--color-text-subtle)',
+                    letterSpacing: 'var(--tracking-caps)',
+                  }}
+                >
+                  {t('sidebar.allCategories', '工具分类')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (SUPER_GROUPS.every((g) => expandedGroupIds.includes(g.id))) {
+                      collapseAll();
+                    } else {
+                      expandAll(SUPER_GROUPS.map((g) => g.id));
+                    }
+                  }}
+                  className="text-[11px] transition-colors hover:underline"
+                  style={{ color: 'var(--color-accent)' }}
+                >
+                  {SUPER_GROUPS.every((g) => expandedGroupIds.includes(g.id))
+                    ? t('home.collapseAll', '收起全部')
+                    : t('home.expandAll', '展开全部')}
+                </button>
+              </div>
+            )}
             {SUPER_GROUPS.map((group) => {
               const items = modulesByGroup.get(group.id) ?? [];
               if (items.length === 0) return null;
-              const open = expandedGroupId === group.id;
+              const open = expandedGroupIds.includes(group.id);
               const label = t(group.labelKey, group.fallbackLabel);
               // Split the group into its real categories (图片/视频/音频 inside
               // 媒体, 文档/归档 inside 文档) and label them when there is more
@@ -546,13 +606,17 @@ export default function Sidebar({
                             ? catGroups.map(({ cat, mods }) => (
                                 <div key={cat} className="flex flex-col gap-0.5">
                                   <div
-                                    className="mt-1.5 px-2 pb-0.5 text-[10px] font-semibold uppercase"
-                                    style={{
-                                      color: 'var(--color-text-subtle)',
-                                      letterSpacing: 'var(--tracking-caps)',
-                                    }}
+                                    className="mt-1.5 flex items-center gap-1.5 px-2 pb-0.5 text-[11px] font-medium"
+                                    style={{ color: 'var(--color-text-muted)' }}
                                   >
-                                    {t(`nav.${cat}`, cat)}
+                                    <span
+                                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                      style={{ backgroundColor: categoryColor(cat).fg }}
+                                    />
+                                    <span>{t(`nav.${cat}`, cat)}</span>
+                                    <span className="text-[10px] tnum" style={{ color: 'var(--color-text-subtle)' }}>
+                                      {mods.length}
+                                    </span>
                                   </div>
                                   {mods.map((mod) => (
                                     <ModuleRow

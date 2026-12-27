@@ -1,21 +1,19 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { motion, type Variants } from 'framer-motion';
-import { ChevronDown, Info, Search, Sparkles } from 'lucide-react';
+import { ChevronDown, Info, Search, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ConverterModule, ModuleCategory } from '../registry/definition';
 import { useCommandPalette } from '../command-palette/useCommandPalette';
 import { useNavigation } from '../store/useNavigation';
-import { groupColorForCategory, SUPER_GROUPS } from '../registry/categoryStyle';
+import { categoryColor, SUPER_GROUPS } from '../registry/categoryStyle';
+import { matchCommand } from '../command-palette/fuzzyMatch';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { isTauriRuntime } from '../lib/dialog';
 
 // src/pages/Home.tsx
-// Landing page: a light greeting (no hero card, no gradients, no particles),
-// a recent-modules strip, four grouped module grids with uniform cards, and
-// a collapsed "module graph" disclosure at the bottom.
-//
-// The 3D graph is lazy-loaded and closed by default so three.js never enters
-// the first paint.
+// Landing page: greeting, instant in-page search + category filter chips,
+// 7 clearly named super-groups with focused sub-categories, and a collapsed
+// "module graph" disclosure at the bottom.
 
 const ModuleGraph3D = lazy(() => import('./ModuleGraph3D'));
 
@@ -84,17 +82,19 @@ function ModuleGrid({
   modules,
   onSelectModule,
   reduced,
+  showCategory = false,
 }: {
   modules: ConverterModule[];
   onSelectModule: (id: string) => void;
   reduced: boolean;
+  showCategory?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {modules.map((mod) => {
         const Icon = mod.icon;
-        const color = groupColorForCategory(mod.category);
+        const color = categoryColor(mod.category);
         return (
           <motion.button
             key={mod.id}
@@ -102,21 +102,34 @@ function ModuleGrid({
             variants={item}
             onClick={() => onSelectModule(mod.id)}
             whileHover={
-              reduced ? undefined : { y: -1, transition: { duration: 0.12 } }
+              reduced ? undefined : { y: -2, transition: { duration: 0.12 } }
             }
-            whileTap={reduced ? undefined : { scale: 0.995 }}
-            className="group flex h-[112px] flex-col overflow-hidden rounded-[var(--radius-lg)] p-3.5 text-left transition-colors duration-150 hover:border-[var(--color-border-strong)]"
+            whileTap={reduced ? undefined : { scale: 0.99 }}
+            className="group relative flex h-[112px] flex-col overflow-hidden rounded-[var(--radius-lg)] p-3.5 text-left transition-colors duration-150 hover:border-[var(--color-border-strong)]"
             style={{
               backgroundColor: 'var(--color-surface)',
               border: '1px solid var(--color-border-subtle)',
             }}
           >
-            <span
-              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[var(--radius-md)]"
-              style={{ backgroundColor: color.soft }}
-            >
-              <Icon size={16} style={{ color: color.fg }} />
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[var(--radius-md)]"
+                style={{ backgroundColor: color.soft }}
+              >
+                <Icon size={16} style={{ color: color.fg }} />
+              </span>
+              {showCategory && (
+                <span
+                  className="rounded-full px-2 py-0.5 text-[10px]"
+                  style={{
+                    backgroundColor: color.soft,
+                    color: color.fg,
+                  }}
+                >
+                  {t(`nav.${mod.category}`, mod.category)}
+                </span>
+              )}
+            </div>
             <span
               className="mt-2.5 block truncate text-[13px] font-medium"
               style={{ color: 'var(--color-text)' }}
@@ -145,6 +158,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
   const recentModules = useNavigation((s) => s.recentModules);
   const [graphOpen, setGraphOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState<ModuleCategory | 'all'>('all');
+  const [query, setQuery] = useState('');
 
   const allModules = useMemo(() => {
     const out: ConverterModule[] = [];
@@ -156,6 +170,34 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
     return out;
   }, [modulesByCategory]);
 
+  // Unified module matcher: matches title, description, tags, formats,
+  // category label and group label (so typing "PDF", "图片" or "开发" all work).
+  const searchMatches = useMemo(() => {
+    const q = query.trim();
+    if (!q) return null;
+    const set = new Set<string>();
+    for (const group of SUPER_GROUPS) {
+      const groupLabel = t(group.labelKey, group.fallbackLabel);
+      for (const cat of group.categories) {
+        const catLabel = t(`nav.${cat}`, cat);
+        for (const mod of modulesByCategory[cat] ?? []) {
+          const label = t(`modules.${mod.id}.title`, mod.title);
+          const desc = t(`modules.${mod.id}.desc`, mod.description ?? '');
+          const keywords = [
+            ...(mod.metadata?.tags ?? []),
+            ...mod.formats,
+            catLabel,
+            groupLabel,
+          ];
+          if (matchCommand(q, label, desc, keywords).matched) set.add(mod.id);
+        }
+      }
+    }
+    return set;
+  }, [query, modulesByCategory, t]);
+
+  const inCat = (m: ConverterModule): boolean => m.id !== 'ai-assistant';
+
   const visibleGroups = useMemo(
     () =>
       SUPER_GROUPS.map((group) => {
@@ -163,7 +205,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
           .map((category) => ({
             category,
             modules: (modulesByCategory[category] ?? []).filter(
-              (m) => m.id !== 'ai-assistant',
+              (m) => inCat(m) && (!searchMatches || searchMatches.has(m.id)),
             ),
           }))
           .filter((c) => c.modules.length > 0);
@@ -173,22 +215,24 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
           modules: subCategories.flatMap((c) => c.modules),
         };
       }).filter((g) => g.modules.length > 0),
-    [modulesByCategory],
+    [modulesByCategory, searchMatches],
   );
 
-  // Every non-empty category in navigation order — powers the filter chips
-  // and the sub-headings inside multi-category groups (媒体 → 图片/视频/音频).
+  // Stable chip counts based on the full library (not the search filter) so
+  // chips don't jump around while typing.
   const categoryFilters = useMemo(() => {
-    const counts = new Map<ModuleCategory, number>();
-    for (const g of visibleGroups) {
-      for (const sub of g.subCategories) {
-        counts.set(sub.category, sub.modules.length);
+    const seen = new Set<ModuleCategory>();
+    const out: { category: ModuleCategory; count: number }[] = [];
+    for (const group of SUPER_GROUPS) {
+      for (const category of group.categories) {
+        if (seen.has(category)) continue;
+        seen.add(category);
+        const count = (modulesByCategory[category] ?? []).filter(inCat).length;
+        if (count > 0) out.push({ category, count });
       }
     }
-    return SUPER_GROUPS.flatMap((g) => g.categories)
-      .filter((c) => (counts.get(c) ?? 0) > 0)
-      .map((category) => ({ category, count: counts.get(category) ?? 0 }));
-  }, [visibleGroups]);
+    return out;
+  }, [modulesByCategory]);
 
   const activeFilter: ModuleCategory | 'all' =
     filterCategory !== 'all' &&
@@ -201,10 +245,23 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
       activeFilter === 'all'
         ? []
         : (modulesByCategory[activeFilter] ?? []).filter(
-            (m) => m.id !== 'ai-assistant',
+            (m) => inCat(m) && (!searchMatches || searchMatches.has(m.id)),
           ),
-    [activeFilter, modulesByCategory],
+    [activeFilter, modulesByCategory, searchMatches],
   );
+
+  const searchTotal = useMemo(() => {
+    if (!searchMatches) return 0;
+    let n = 0;
+    for (const group of SUPER_GROUPS) {
+      for (const cat of group.categories) {
+        for (const m of modulesByCategory[cat] ?? []) {
+          if (inCat(m) && searchMatches.has(m.id)) n += 1;
+        }
+      }
+    }
+    return n;
+  }, [searchMatches, modulesByCategory]);
 
   const recent = useMemo(
     () =>
@@ -224,7 +281,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
         initial={reduced ? false : { opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        className="mb-7 flex items-end justify-between gap-4"
+        className="mb-5 flex items-end justify-between gap-4"
       >
         <div className="min-w-0">
           <h1
@@ -243,7 +300,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
           >
             {t('home.subtitle', {
               modules: totalModules,
-              groups: visibleGroups.length,
+              groups: SUPER_GROUPS.length,
               defaultValue: '{{modules}} 个工具 · {{groups}} 个分组',
             })}
           </p>
@@ -275,8 +332,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
               boxShadow: 'inset 0 0 0 1px var(--color-border-subtle)',
             }}
           >
-            <Search size={13} />
-            <span>{t('home.searchHint', '搜索')}</span>
+            <span>{t('home.searchHint', '快速启动')}</span>
             <kbd
               className="rounded px-1 py-0.5 text-[10px]"
               style={{
@@ -290,6 +346,54 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
           </button>
         </div>
       </motion.header>
+
+      {/* ===== Instant in-page search bar ===== */}
+      <div
+        className="mb-5 flex h-[42px] items-center gap-2.5 rounded-[var(--radius-lg)] px-3.5 transition-shadow"
+        style={{
+          backgroundColor: 'var(--color-surface)',
+          boxShadow:
+            query.length > 0
+              ? 'inset 0 0 0 1px var(--color-accent)'
+              : 'inset 0 0 0 1px var(--color-border-subtle)',
+        }}
+      >
+        <Search size={16} style={{ color: query ? 'var(--color-accent)' : 'var(--color-text-subtle)' }} />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('home.searchPlaceholder', '搜索工具、格式或用途，如 PDF、压缩、Base64、九宫格…')}
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:opacity-60"
+          style={{ color: 'var(--color-text)' }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              const first = visibleGroups[0]?.modules[0];
+              if (first) onSelectModule(first.id);
+            } else if (e.key === 'Escape') {
+              setQuery('');
+            }
+          }}
+        />
+        {searchMatches ? (
+          <span className="shrink-0 text-[11px] tnum" style={{ color: 'var(--color-text-subtle)' }}>
+            {searchTotal} {t('home.modules', '个工具')}
+          </span>
+        ) : null}
+        {query.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label={t('common.clear', '清除')}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-[var(--color-surface-2)]"
+            style={{ color: 'var(--color-text-subtle)' }}
+          >
+            <X size={13} />
+          </button>
+        )}
+      </div>
 
       {/* ===== Browser preview notice ===== */}
       {!isTauriRuntime() && (
@@ -305,9 +409,9 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
         </div>
       )}
 
-      {/* ===== Recent modules ===== */}
-      {recent.length > 0 && (
-        <div className="mb-8">
+      {/* ===== Recent modules (hidden while searching) ===== */}
+      {!searchMatches && recent.length > 0 && (
+        <div className="mb-7">
           <div
             className="mb-2 text-[11px] font-semibold uppercase"
             style={{
@@ -344,7 +448,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
       )}
 
       {/* ===== Category filter chips ===== */}
-      {categoryFilters.length > 1 && visibleGroups.length > 1 && (
+      {categoryFilters.length > 1 && (
         <div
           className="mb-7 flex flex-wrap items-center gap-1.5"
           role="group"
@@ -353,7 +457,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
           <FilterChip
             active={activeFilter === 'all'}
             label={t('home.allCategories', '全部')}
-            count={totalModules}
+            count={searchMatches ? searchTotal : totalModules}
             onClick={() => setFilterCategory('all')}
           />
           {categoryFilters.map(({ category, count }) => (
@@ -368,22 +472,40 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
         </div>
       )}
 
-      {/* ===== Empty state ===== */}
-      {visibleGroups.length === 0 && (
+      {/* ===== Empty search state ===== */}
+      {(visibleGroups.length === 0 && activeFilter === 'all') ||
+      (activeFilter !== 'all' && filteredModules.length === 0) ? (
         <div
-          className="rounded-[var(--radius-lg)] p-6 text-[13px]"
+          className="flex flex-col items-start gap-3 rounded-[var(--radius-lg)] p-6 text-[13px]"
           style={{
             color: 'var(--color-text-muted)',
             backgroundColor: 'var(--color-surface)',
             boxShadow: 'inset 0 0 0 1px var(--color-border-subtle)',
           }}
         >
-          {t('home.emptyHint')}
+          <span>
+            {searchMatches
+              ? t('home.noSearchResults', '没有找到匹配的工具，试试更短的关键词或 Ctrl K 拼音搜索')
+              : t('home.emptyHint')}
+          </span>
+          {searchMatches ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setFilterCategory('all');
+              }}
+              className="rounded-[var(--radius-md)] px-3 py-1 text-[12px]"
+              style={{ backgroundColor: 'var(--color-accent-soft)', color: 'var(--color-accent)' }}
+            >
+              {t('common.clear', '清除搜索')}
+            </button>
+          ) : null}
         </div>
-      )}
+      ) : null}
 
       {/* ===== Filtered single-category view ===== */}
-      {activeFilter !== 'all' && (
+      {activeFilter !== 'all' && filteredModules.length > 0 && (
         <motion.section
           key={`filter-${activeFilter}`}
           variants={grid}
@@ -416,6 +538,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
       {/* ===== Grouped module grids (with category sub-headings) ===== */}
       {activeFilter === 'all' &&
         visibleGroups.map(({ group, subCategories, modules }) => {
+          const GroupIcon = group.icon;
           return (
             <motion.section
               key={group.id}
@@ -424,9 +547,18 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
               animate="visible"
               className="mb-9"
             >
-              <div className="mb-3 flex items-baseline gap-2">
+              <div className="mb-3 flex items-center gap-2">
+                <span
+                  className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)]"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    color: 'var(--color-text-muted)',
+                  }}
+                >
+                  <GroupIcon size={14} />
+                </span>
                 <h2
-                  className="text-[13px] font-semibold"
+                  className="text-[14px] font-semibold"
                   style={{ color: 'var(--color-text)' }}
                 >
                   {t(group.labelKey, group.fallbackLabel)}
@@ -468,6 +600,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
                   modules={modules}
                   onSelectModule={onSelectModule}
                   reduced={reduced}
+                  showCategory={Boolean(searchMatches)}
                 />
               )}
             </motion.section>
@@ -475,7 +608,7 @@ export default function Home({ modulesByCategory, onSelectModule }: HomeProps) {
         })}
 
       {/* ===== Module graph (collapsed by default) ===== */}
-      {totalModules > 0 && (
+      {!searchMatches && totalModules > 0 && (
         <section
           className="mt-12 border-t pt-6"
           style={{ borderColor: 'var(--color-border-subtle)' }}

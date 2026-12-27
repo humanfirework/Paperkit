@@ -4,7 +4,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'password-generator',
-  category: 'utility',
+  category: 'encode',
   title: '密码生成',
   icon: ShieldCheck,
   formats: ['TXT'],

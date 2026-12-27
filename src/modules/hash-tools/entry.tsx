@@ -4,7 +4,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'hash-tools',
-  category: 'developer',
+  category: 'encode',
   title: '哈希计算',
   icon: Hash,
   formats: ['TXT', 'FILE'],

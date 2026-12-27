@@ -37,7 +37,7 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 - **隐私零妥协，文件不出电脑**：转换、解密、PDF、文档处理全部在本机完成，不上传服务器、不建账号。只有在线音乐搜索 / 歌词和你主动使用的云端 AI 会发起网络请求（也可切到本地 Ollama 完全离线对话）。
 - **独门转换利器**：内置 **NCM 解密**（网易云加密音频还原 MP3/FLAC）和 **MPKG 提取**（从 Wallpaper Engine 壁纸包中直接解出 MP4 视频），完美承接原 WallPaper-Converter 的老用户。
 - **纯 Rust 原生内核，快且稳**：图像转换（rayon 多线程并行）、PDF、GIF、压缩包、NCM、MPKG 均由 Rust 编译执行；视频与音频转码调用专业级 **FFmpeg**。安装包仅约 12–16 MB，比传统 Electron 软件轻得多。
-- **37 个工具、4 大分组、9 个细分分类，随手直达**：不用在 20 个网页和小软件之间来回切换。首页支持**按分类一键筛选**，「媒体」下细分图片 / 视频 / 音频、「文档」下细分文档 / 归档、「工具」下细分效率工具 / 开发 / 计算；`Ctrl / ⌘ + K` 打开命令面板，支持中文、英文、拼音与**标签关键词**（如 `qrcode`、`base64`、`jwt`、`zip`）模糊搜索，一键直达任何工具。
+- **37 个工具、7 大分组、12 个细分小分类，随手直达**：不用在 20 个网页和小软件之间来回切换。分类按使用场景严格划分（图片工具 / 视频工具 / 音频工具 / PDF 工具 / 办公文档 / 编码与安全 / 开发工具 / 文本处理 / 计算换算 / 日常工具 / 压缩归档 / 工作台），**侧栏支持多组同时展开**、展开全部 / 收起全部一键切换，搜索结果显示所属分类路径；**首页内置即输即搜搜索框**（支持工具名、格式、用途、标签、拼音与分类名），配合分类筛选标签一键定位；`Ctrl / ⌘ + K` 打开命令面板，支持中文、英文、拼音与**标签关键词**（如 `qrcode`、`base64`、`jwt`、`zip`）模糊搜索，一键直达任何工具。
 - **把网页工具箱搬进桌面**：对标 toolonline.net、base64.sh 等在线工具站的高频能力，离线内置 **Base64 工作室**（文本 / 文件编解码、URL-Safe、无填充、图片音频预览还原）、哈希计算（MD5 / SHA 全家族）、进制转换、时间戳、正则测试、JWT 解析、文本对比、单位换算、日期计算、密码生成、宫格切图与 **PDF 转 Markdown**——不联网、无广告、不受网页上传大小限制。
 - **诚实可靠，不玩虚的**：批量任务自动防重名覆盖、同名不同目录的文件互不覆盖、实时百分比进度、受控并行转换，半成品的功能明确标注、不硬塞给用户。
 
@@ -134,7 +134,7 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 | **密码生成** | 基于系统加密随机数生成强密码，长度 6–64，可选大小写 / 数字 / 符号，实时强度条 |
 | **插件中心（模块管理）** | 集中查看内置模块的版本、权限与简介，启用/禁用模块（注：当前为内置模块管理器，第三方插件运行时仍在规划中） |
 
-### 🧑‍💻 开发者与计算工具（v2.0.5 新增）
+### 🧑‍💻 开发者与计算工具（v2.0.6 新增）
 
 | 模块 | 说明 |
 | --- | --- |
@@ -167,15 +167,15 @@ A local-first, privacy-friendly all-in-one toolbox for Windows, macOS and Linux 
 
 ## 下载与安装
 
-前往 **[GitHub Releases 最新版本页](https://github.com/humanfirework/Paperkit/releases/latest)** 下载对应平台的安装包（当前最新版本：**v2.0.5**）。
+前往 **[GitHub Releases 最新版本页](https://github.com/humanfirework/Paperkit/releases/latest)** 下载对应平台的安装包（当前最新版本：**v2.0.6**）。
 
 | 平台 | 推荐下载文件 | 说明 |
 | --- | --- | --- |
-| **Windows 10 / 11 (x64)** | `Paperkit_2.0.5_x64-setup.exe` | NSIS 安装程序（当前为全机安装模式，首次安装需管理员权限），界面支持中英文 |
-| **Windows (MSI)** | `Paperkit_2.0.5_x64_zh-CN.msi` / `..._en-US.msi` | 适合企业部署或习惯 MSI 的用户 |
-| **macOS (Apple Silicon M1/M2/M3/M4)** | `Paperkit_2.0.5_aarch64.dmg` | 未做 Apple 开发者签名：首次打开如提示「无法验证开发者」，请右键图标 → **打开**（或在「系统设置 → 隐私与安全性」中允许） |
-| **Linux (Debian / Ubuntu)** | `Paperkit_2.0.5_amd64.deb` | `sudo dpkg -i Paperkit_2.0.5_amd64.deb` 安装（WebKitGTK 4.1） |
-| **Linux (通用 AppImage)** | `Paperkit_2.0.5_amd64.AppImage` | 赋予执行权限 `chmod +x *.AppImage` 后直接运行 |
+| **Windows 10 / 11 (x64)** | `Paperkit_2.0.6_x64-setup.exe` | NSIS 安装程序（当前为全机安装模式，首次安装需管理员权限），界面支持中英文 |
+| **Windows (MSI)** | `Paperkit_2.0.6_x64_zh-CN.msi` / `..._en-US.msi` | 适合企业部署或习惯 MSI 的用户 |
+| **macOS (Apple Silicon M1/M2/M3/M4)** | `Paperkit_2.0.6_aarch64.dmg` | 未做 Apple 开发者签名：首次打开如提示「无法验证开发者」，请右键图标 → **打开**（或在「系统设置 → 隐私与安全性」中允许） |
+| **Linux (Debian / Ubuntu)** | `Paperkit_2.0.6_amd64.deb` | `sudo dpkg -i Paperkit_2.0.6_amd64.deb` 安装（WebKitGTK 4.1） |
+| **Linux (通用 AppImage)** | `Paperkit_2.0.6_amd64.AppImage` | 赋予执行权限 `chmod +x *.AppImage` 后直接运行 |
 
 ### FFmpeg 依赖说明（重要）
 
@@ -307,7 +307,7 @@ cargo check --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
 
-> **发版规则**：推送到 `main` 分支会自动触发 CI 检查；**推送 `v*` 格式的 Tag（如 `git tag v2.0.5 && git push origin v2.0.5`）**才会触发 `release.yml` 在 Windows、macOS、Linux 三个 Runner 上并行打包并生成 Release 草稿。
+> **发版规则**：推送到 `main` 分支会自动触发 CI 检查；**推送 `v*` 格式的 Tag（如 `git tag v2.0.6 && git push origin v2.0.6`）**才会触发 `release.yml` 在 Windows、macOS、Linux 三个 Runner 上并行打包并生成 Release 草稿。
 
 ### 目录结构
 
@@ -364,14 +364,15 @@ export default defineModule({
 
 ### 已落地
 - 从 Python 全面迁移到 Tauri 2 + Rust 原生转换核心，三端 CI 与自动打包
-- 37 个模块注册与自动发现（4 大分组 / 9 个分类）、命令面板、剪贴板历史、全局唤起、系统托盘
+- 37 个模块注册与自动发现（7 大分组 / 12 个细分小分类）、命令面板、剪贴板历史、全局唤起、系统托盘
 - AI 助手流式对话与 `<open module>` 动作标签、回答一键写入文档/表格
 - 工作流节点编排、示例模板、本地自动保存
 - 输出目录记忆与统一同源回退、按张图片裁剪、受控并行 FFmpeg 转换与真实百分比进度
 - 首页分类筛选与子分类细分、全模块搜索标签、命令面板中英文/拼音/标签检索
 - 网易云 NCM 解密算法修正（真实 NCM 文件无损还原为 MP3 / FLAC）、Toast 自动消失与去重、NCM 与 MPKG 默认置顶
 - 图片 / 图片压缩支持整文件夹递归导入，内置图片预览、音频试听与 MP4 视频在线预览
-- v2.0.5：新增 11 个工具（Base64 工作室、时间戳、进制、哈希、文本对比、正则、JWT、单位换算、日期计算、密码生成、宫格切图、PDF 转 Markdown）；经典四宫格矢量图标回归；路由淡入与按钮按压动效打磨；PDF 转 Markdown 表格识别与单测补齐
+- v2.0.6：分类体系重构（颜色提取归入图片工具、PDF 独立成「PDF 工具」、Base64/哈希/密码归入「编码与安全」、正则/字幕/文本对比归入「文本处理」、进制转换归入「开发工具」）；侧栏多组同时展开 + 搜索路径提示；首页即输即搜内联搜索框；模块卡片按小分类着色
+- v2.0.5：新增工具（Base64 工作室、时间戳、进制、哈希、文本对比、正则、JWT、单位换算、日期计算、密码生成、宫格切图、PDF 转 Markdown）；经典四宫格矢量图标回归；路由淡入与按钮按压动效打磨；PDF 转 Markdown 表格识别与单测补齐
 
 ### 规划中（优先级从高到低）
 - 输出管理增强：转换历史记录与各模块统一的「打开所在文件夹」快捷入口
@@ -393,7 +394,7 @@ export default defineModule({
 - **Signature converters**: NCM decryption (NetEase Cloud Music `.ncm` → MP3/FLAC) and MPKG extraction (extract MP4 streams from Wallpaper Engine packages), plus batch image conversion/compression, GIF studio, video transcoding and audio extraction.
 - **Documents & Office**: PDF merge/split/compress/images, text-based PDF → Word/Excel, lightweight DOCX rich-text editor (export DOCX/HTML/PDF) and spreadsheet editor (multi-sheet, formulas, CSV/XLSX), ZIP/7z/TAR archives with Zip-Slip protection.
 - **Launcher & AI**: category filter chips and sub-categorised home grid (image / video / audio / document / archive / utility / developer / calculator), `Ctrl/Cmd+K` command palette with Chinese, English, pinyin and tag-keyword fuzzy search, clipboard history (`Ctrl/Cmd+Shift+V`), global summon, node-based workflows, and an AI assistant working with local Ollama or OpenAI-compatible APIs (`<open module="..."/>` tags drive modules without native tool-calling).
-- **Developer & calculator suite (new in v2.0.5)**: offline Base64 Studio (text/file encode & decode, URL-safe, no padding, image/audio preview), MD5/SHA hashes, base 2–36 conversion, timestamp converter, line diff, regex tester, JWT decoder, unit & date calculators, password generator, image grid splitter and PDF → Markdown with table detection.
+- **Developer & calculator suite (new in v2.0.6)**: offline Base64 Studio (text/file encode & decode, URL-safe, no padding, image/audio preview), MD5/SHA hashes, base 2–36 conversion, timestamp converter, line diff, regex tester, JWT decoder, unit & date calculators, password generator, image grid splitter and PDF → Markdown with table detection.
 - **Predictable output handling**: every module remembers its last picked output directory and falls back to the source file's directory when left empty; colliding batch outputs are auto-renamed instead of overwritten.
 - **Built-in music player**: local playback, lyrics (LRC/TTML/VTT), online search, cover-art theme tinting and visualizers.
 

@@ -8,7 +8,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'base64-converter',
-  category: 'utility',
+  category: 'encode',
   title: 'Base64 工作室',
   icon: Braces,
   formats: ['TXT', 'PNG', 'JPG', 'GIF', 'PDF', '任意文件'],

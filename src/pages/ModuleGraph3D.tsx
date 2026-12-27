@@ -418,14 +418,18 @@ export default function ModuleGraph3D({
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px]">
         {(
           [
-            'launcher',
             'image',
             'video',
             'audio',
+            'pdf',
             'document',
+            'encode',
+            'developer',
+            'text',
+            'calc',
             'archive',
-            'player',
             'utility',
+            'launcher',
           ] as ModuleCategory[]
         ).map((cat) => (
           <span

@@ -4,7 +4,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'regex-tester',
-  category: 'developer',
+  category: 'text',
   title: '正则测试',
   icon: Regex,
   formats: ['TXT'],

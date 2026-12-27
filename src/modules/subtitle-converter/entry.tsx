@@ -8,7 +8,7 @@ import SubtitleConverterPage from './SubtitleConverterPage';
 
 export default defineModule({
   id: 'subtitle-converter',
-  category: 'utility',
+  category: 'text',
   title: '字幕转换',
   icon: Captions,
   formats: ['SRT', 'ASS', 'VTT'],

@@ -51,11 +51,14 @@ const CATEGORY_ORDER: ModuleCategory[] = [
   'image',
   'video',
   'audio',
+  'pdf',
   'document',
   'archive',
-  'utility',
+  'encode',
   'developer',
+  'text',
   'calc',
+  'utility',
   'player',
 ];
 

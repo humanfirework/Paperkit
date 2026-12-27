@@ -4,7 +4,7 @@ import { lazyModule } from '../../registry/lazy';
 
 export default defineModule({
   id: 'text-diff',
-  category: 'developer',
+  category: 'text',
   title: '文本对比',
   icon: FileDiff,
   formats: ['TXT'],
