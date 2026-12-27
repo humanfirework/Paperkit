@@ -36,8 +36,8 @@ jobs:
         if: matrix.node == '22'
         run: |
           test "$(find dist -name '*.woff2' | wc -l)" -gt 0
-          grep -rlq --include='*.css' "box-sizing:border-box" dist/assets
-          grep -rlq --include='*.css' "-webkit-appearance:button" dist/assets
+          grep -rlq --include='*.css' -e "box-sizing:border-box" dist/assets
+          grep -rlq --include='*.css' -e "-webkit-appearance:button" dist/assets
 
   rust:
     name: Rust check

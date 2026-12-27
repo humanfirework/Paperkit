@@ -225,7 +225,7 @@ pub fn extract_mpkg(input: &Path, output_dir: &Path) -> Result<MpkgResult> {
 pub fn extract_mpkg_batch(
     inputs: &[PathBuf],
     output_dir: &Path,
-    on_progress: impl Fn(usize, usize, &str) + Send + Sync,
+    mut on_progress: impl FnMut(usize, usize, &str) + Send,
 ) -> Result<Vec<MpkgResult>> {
     fs::create_dir_all(output_dir)
         .with_context(|| format!("failed to create output dir: {}", output_dir.display()))?;
